@@ -1,2 +1,2 @@
-# Which target an Ecosystem Explorer item instruments, where the Explorer does not say.
-dotnet/OpenTelemetry.Instrumentation.AspNetCore: https://github.com/dotnet/aspnetcore
+# Where the Ecosystem Explorer does not say what an item instruments.
+nuget:OpenTelemetry.Instrumentation.Http: nuget:System.Net.Http
