@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { idFromPath, languageOf, nameOf, pageOf, parseId, pathFromId, repoFromId, typeOf } from '../src/registry/ids.ts';
+import { idFromPath, languageOf, nameOf, pageOf, parseId, repoFromId, typeOf } from '../src/registry/ids.ts';
 
 test('an id is a type and a name; unknown types and malformed ids are rejected', () => {
   assert.deepEqual(parseId('npm:@nestjs/core'), { type: 'npm', name: '@nestjs/core' });
@@ -21,12 +21,6 @@ test('the path of a file is its id', () => {
   assert.equal(idFromPath('web/claude-code.yml'), 'web:claude-code');
   assert.equal(idFromPath('bower/jquery.yml'), undefined);
   assert.equal(idFromPath('npm.yml'), undefined);
-});
-
-test('pathFromId is the inverse of idFromPath', () => {
-  for (const id of ['npm:@fastify/otel', 'go:github.com/XSAM/otelsql', 'maven:co.elastic.clients:elasticsearch-java', 'nuget:MassTransit', 'github:nginx/nginx-otel'] as const) {
-    assert.equal(idFromPath(pathFromId(id)), id);
-  }
 });
 
 test('the language follows from the type; GitHub and the web have none', () => {

@@ -6,7 +6,6 @@ export interface RepoFacts {
   exists: boolean;
   archived: boolean;
   license?: string;
-  owner: string;
   description?: string;
   movedTo?: string;
   /** The main language, as GitHub names it. */
@@ -38,13 +37,12 @@ export function toFacts(keys: string[], data: Record<string, any>, errors: { pat
         exists: true,
         archived: repo.isArchived === true,
         ...(spdx && spdx !== 'NOASSERTION' ? { license: spdx } : {}),
-        owner: repo.owner?.login ?? key.split('/')[0],
         ...(repo.description ? { description: repo.description } : {}),
         ...(repo.nameWithOwner && repo.nameWithOwner.toLowerCase() !== key ? { movedTo: repo.nameWithOwner } : {}),
         ...(repo.primaryLanguage?.name ? { language: repo.primaryLanguage.name } : {}),
       });
     } else if (errors.some((e) => e.path?.[0] === alias && e.type === 'NOT_FOUND')) {
-      facts.set(key, { exists: false, archived: false, owner: key.split('/')[0] });
+      facts.set(key, { exists: false, archived: false });
     } else {
       facts.set(key, 'unknown');
     }
@@ -63,7 +61,7 @@ export async function fetchFacts(keys: string[], token?: string, fetchImpl: type
     const query = `query{${chunk
       .map((k, j) => {
         const [owner, name] = k.split('/');
-        return `r${j}:repository(owner:${JSON.stringify(owner)},name:${JSON.stringify(name)}){nameWithOwner isArchived description licenseInfo{spdxId} owner{login} primaryLanguage{name}}`;
+        return `r${j}:repository(owner:${JSON.stringify(owner)},name:${JSON.stringify(name)}){nameWithOwner isArchived description licenseInfo{spdxId} primaryLanguage{name}}`;
       })
       .join(' ')}}`;
     const res = await fetchImpl('https://api.github.com/graphql', {

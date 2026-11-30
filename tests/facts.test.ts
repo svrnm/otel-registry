@@ -29,14 +29,13 @@ test('toFacts maps a found repo', () => {
     exists: true,
     archived: false,
     license: 'MIT',
-    owner: 'dotnet',
     description: 'ASP.NET Core is a cross-platform .NET framework.',
   });
 });
 
 test('toFacts: NOT_FOUND means the repo is gone', () => {
   const f = toFacts(['a/gone'], { r0: null }, [{ path: ['r0'], type: 'NOT_FOUND' }]);
-  assert.deepEqual(f.get('a/gone'), { exists: false, archived: false, owner: 'a' });
+  assert.deepEqual(f.get('a/gone'), { exists: false, archived: false });
 });
 
 test('toFacts: any other error is unknown', () => {

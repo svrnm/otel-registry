@@ -146,7 +146,7 @@ test('filters can be typed into the search box as qualifiers, and read back out 
   assert.equal(formatQuery({}), '');
 });
 
-test('every language in the registry can be typed as a qualifier', async () => {
+test('every language a package registry implies can be typed as a qualifier', async () => {
   const { parseQuery } = await import('../src/scripts/search.ts');
   const { TYPES } = await import('../src/registry/ids.ts');
   for (const language of new Set(Object.values(TYPES).map((t) => t.language).filter(Boolean))) {

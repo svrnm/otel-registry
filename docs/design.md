@@ -73,8 +73,8 @@ review it. If it works, it moves to `registry.opentelemetry.io`.
 - Node, npm and TypeScript. Astro with static output for the page. Netlify for
   hosting. GitHub Actions for checks and schedules.
 - Inference uses GitHub's GraphQL API, which needs a read-only token. Without
-  a token the build must still succeed: inferred fields are empty and no record
-  is marked. This keeps local builds and fork previews working.
+  a token the build must still succeed: registries and links are still asked,
+  what only GitHub knows is missing, and the scan marks nothing.
 - The Explorer's repo layout is not a published contract. Each ecosystem is
   read through its own small adapter, and a layout change must fail the build
   loudly instead of silently producing fewer entries.
@@ -229,7 +229,10 @@ Maven artifact are merged into one record.
 If the Explorer repo, GitHub or the CNCF landscape cannot be reached, the build
 fails and the previous deploy stays live. It never publishes a site with
 entries missing because a source was down. A package registry that does not
-answer leaves that record as it was: neither marked nor cleared.
+answer, after three tries, also stops the build: what it says decides what a
+record instruments and its tier, and nothing is published from a guess. So
+does a registry, or GitHub, that reports many packages or repositories missing
+at once: that is the service changing, not the packages.
 
 ## Checks and lifecycle
 
@@ -265,8 +268,8 @@ or a fact that is no longer true is not.
 - **Rescan:** a maintainer can start the same run on demand from the removal
   pull request, and does so right before merging. Merging it is the
   maintainer's roughly monthly step; nothing is removed without that merge.
-- A repo that moved is not a failure. It is reported so the link can be
-  updated.
+- A repo that moved is not a failure. The build prints it, and lists it in
+  `report.json`, so the record can be updated.
 - Explorer items are not checked here.
 - When the Explorer starts covering a package that also has a hand-written
   record, the `duplicate` check marks the hand-written one. The Explorer's

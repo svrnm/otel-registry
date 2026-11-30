@@ -83,15 +83,21 @@ try {
   const SAYS = ['npm', 'pypi', 'gem', 'nuget', 'crates', 'hex', 'packagist'];
   const more = await ask([...new Set(explorer.flatMap((e) => (e.instruments && !lookup.has(e.instruments) && SAYS.includes(e.instruments.split(':')[0]) ? [e.instruments] : [])))]);
   const registry = buildRegistry(items, lookup, cncf, findings, facts, more);
+  // A repository that moved still answers under its old name; say so, so the record can be updated.
+  const moved = items.flatMap((i) => {
+    const fact = facts.get(repoKey(i.repo) ?? '');
+    return i.file && fact && fact !== 'unknown' && fact.movedTo ? [{ file: i.file, from: repoKey(i.repo)!, to: fact.movedTo }] : [];
+  });
   // Explorer items that do not say what they instrument; each shows as its own entry until mapped in data/explorer.yml.
   const unmapped = explorer.filter((e) => !e.instruments).map((e) => e.id);
   // How each hand-written record was read, so a wrong reading is visible in a pull request.
   const readings = items.filter((i) => i.file).map((i) => ({ file: i.file!, instruments: i.instruments, how: i.how, tier: i.tier }));
 
   write(values.out, registry);
-  write(values.report, { generatedAt: new Date().toISOString(), tokenUsed: !!token, findings, unknown: unknownChecks(items, lookup, facts, links), unmapped, readings });
+  write(values.report, { generatedAt: new Date().toISOString(), tokenUsed: !!token, findings, unknown: unknownChecks(items, lookup, facts, links), moved, unmapped, readings });
 
   for (const f of findings) console.log(`marked  ${f.file}  ${f.check}: ${f.reason}`);
+  for (const m of moved) console.log(`moved   ${m.file}  ${m.from} is now ${m.to}`);
   const options = registry.reduce((n, e) => n + e.options.length, 0);
   console.log(`${registry.length} entries, ${options} instrumentations, ${findings.length} marked, ${unmapped.length} Explorer items that do not say what they instrument${token ? '' : ' (no GITHUB_TOKEN: repositories were not checked)'}`);
 

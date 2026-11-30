@@ -62,11 +62,6 @@ export function idFromPath(file: string): Id | undefined {
   return parseId(`${m[1]}:${name}`) ? `${m[1]}:${name}` : undefined;
 }
 
-export function pathFromId(id: Id): string {
-  const type = typeOf(id);
-  return `${type}/${type === 'maven' ? nameOf(id).replace(':', '/') : nameOf(id)}.yml`;
-}
-
 // Go module paths that are not their repository's address.
 const GO_HOSTS: [RegExp, string][] = [
   [/^go\.opentelemetry\.io\/contrib(\/|$)/, 'open-telemetry/opentelemetry-go-contrib'],

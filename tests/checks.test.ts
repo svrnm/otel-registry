@@ -40,8 +40,10 @@ test('a repository that is gone is marked', () => {
 
 test('no licence anywhere is marked; a closed product is exempt', () => {
   assert.deepEqual(check(item({ license: undefined })), [['npm/x-otel.yml', 'licence']]);
-  const closed = item({ id: 'web:product', file: 'web/product.yml', instruments: 'web:product', self: true, tier: 'native', repo: undefined, license: undefined, docs: 'https://v.example/otel', name: 'Product' });
-  assert.deepEqual(check(closed, lookup({})), []);
+  // With a repository on record and no licence in it, a closed product is still not asked for one.
+  const closed = item({ id: 'web:product', file: 'web/product.yml', instruments: 'web:product', self: true, tier: 'native', license: undefined, docs: 'https://v.example/otel', name: 'Product' });
+  assert.deepEqual(check(closed, lookup({ 'web:product': { exists: true } })), []);
+  assert.deepEqual(check({ ...closed, id: 'npm:product', file: 'npm/product.yml' }, lookup({ 'npm:product': { exists: true } })), [['npm/product.yml', 'licence']]);
 });
 
 test('instrumenting a package that does not exist is marked', () => {

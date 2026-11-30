@@ -153,10 +153,12 @@ installing anything.
 
 - **Pull requests:** a new finding in a changed file blocks the merge.
   Findings the tracking issue already lists do not.
-- **Weekly scan:** a failing record is *marked*. It is hidden from the site and
-  listed in the issue "Marked records" with the reason and the date.
-- **Follow up:** fix the record, or the cause, and the mark clears on the next
-  scan.
+- **Every build of the site** leaves out a record that fails a check at that
+  moment.
+- **Weekly scan:** a failing record is *marked*: listed in the issue "Marked
+  records" with the reason and the date it first failed.
+- **Follow up:** fix the record, or the cause. The mark clears on the next scan
+  that can answer the check it failed.
 - **Removal:** one standing pull request deletes the files that have been
   marked for 30 days. A maintainer rescans (run the *Scan* workflow by hand)
   and merges it.
@@ -176,8 +178,14 @@ GITHUB_TOKEN=$(gh auth token) npm run build   # builds data, then the site into 
 npx astro preview
 ```
 
-Without `GITHUB_TOKEN` the build still works, but nothing is inferred and
-nothing is checked.
+Without `GITHUB_TOKEN` the build still works. The package registries and the
+links are asked and checked as usual; what only GitHub knows is missing:
+whether a repository is archived or gone, licences GitHub detects, and the
+language of entries that are in no package registry. The scan does nothing
+without a token.
+
+If a package registry does not answer after three tries, the build stops
+instead of publishing a guess. Run it again.
 
 ## How it is put together
 
@@ -200,7 +208,16 @@ Apache-2.0 for the code and CC-BY-4.0 for the data, as in opentelemetry.io.
 
 ## Deploying
 
-The site is static and builds on Netlify with `npm run build`.
+Not set up yet. Today a snapshot is built by hand and pushed to the `gh-pages`
+branch, which GitHub Pages serves at <https://svrnm.github.io/otel-registry/>:
+
+```sh
+BASE_PATH=/otel-registry/ npx astro build --outDir <folder>   # after `npm run data`
+```
+
+Nothing rebuilds it, so facts read at build time go stale until someone does.
+
+The site is static and is meant to build on Netlify with `npm run build`:
 
 - Set `GITHUB_TOKEN` (read-only access to public repositories) in the Netlify
   site's environment variables.
