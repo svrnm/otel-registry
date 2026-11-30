@@ -1,24 +1,35 @@
 ---
-// The whole site: the look of opentelemetry.io/ecosystem/registry/ with compact cards, rendered from public/registry.json.
+// The whole site, rendered from public/registry.json: a search box, a filter rail with counts,
+// and one table. The structure follows the Ecosystem Explorer's list page.
 import { readFileSync } from 'node:fs';
-import Card from '../components/Card.astro';
+import Entry from '../components/Entry.astro';
 import type { RegistryEntry } from '../registry/merge.ts';
 import { languageOf } from '../registry/ids.ts';
-import '../styles/registry.scss';
+import { kindOf, TIER_NAMES } from '../registry/display.ts';
+import '../styles/registry.css';
 
 const entries: RegistryEntry[] = JSON.parse(readFileSync('public/registry.json', 'utf8'));
 const REPO = 'https://github.com/svrnm/otel-registry';
 
-const NAMES: Record<string, string> = { cpp: 'C++', dotnet: '.NET', js: 'JavaScript', php: 'PHP' };
+const count = (keysOf: (e: RegistryEntry) => (string | undefined)[]) => {
+  const n: Record<string, number> = {};
+  for (const e of entries) for (const k of new Set(keysOf(e))) if (k) n[k] = (n[k] ?? 0) + 1;
+  return n;
+};
+const perLanguage = count((e) => [languageOf(e.instruments)]);
+const perTier = count((e) => e.options.map((o) => o.tier));
+const perKind = count((e) => [kindOf(e)]);
+
+const NAMES: Record<string, string> = { dotnet: '.NET', erlang: 'Erlang and Elixir', js: 'JavaScript', php: 'PHP' };
 const languageName = (id: string) => NAMES[id] ?? id.charAt(0).toUpperCase() + id.slice(1);
-const OFFICIAL = ['cpp', 'erlang', 'elixir', 'dotnet', 'go', 'java', 'js', 'php', 'python', 'ruby', 'rust', 'swift'];
-const languages = [...new Set(entries.map((e) => languageOf(e.instruments)).filter((l): l is string => !!l))].sort();
-const TIERS = [
-  ['native', 'Native'],
-  ['first-party', 'First party'],
-  ['otel', 'OpenTelemetry'],
-  ['third-party', 'Third party'],
-];
+const languages = Object.keys(perLanguage).sort((a, b) => perLanguage[b] - perLanguage[a]);
+
+const TIER_MEANS: Record<string, string> = {
+  native: 'it emits telemetry itself, with nothing to install.',
+  'first-party': 'a separate package from its own authors.',
+  otel: 'a package maintained by OpenTelemetry.',
+  'third-party': 'a package maintained by someone else.',
+};
 ---
 
 <!doctype html>
@@ -28,88 +39,126 @@ const TIERS = [
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
     <title>Registry (prototype)</title>
-    <meta name="description" content="Prototype of a leaner OpenTelemetry registry: applications and libraries with OpenTelemetry instrumentation." />
+    <meta name="description" content="Prototype of a leaner OpenTelemetry registry: how to get OpenTelemetry telemetry from the libraries and applications you run." />
   </head>
   <body>
-    <nav class="navbar navbar-dark navbar-registry">
-      <div class="container">
-        <span class="navbar-brand mb-0 h1">Registry <span class="badge text-bg-warning align-middle ms-2">Prototype</span></span>
-        <a class="nav-link text-white" href={REPO}><i class="fa-brands fa-github" aria-hidden="true"></i> Source</a>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.6-3.6"></path>
+      </symbol>
+    </svg>
+
+    <header class="topbar">
+      <div class="wrap">
+        <span class="topbar__brand">Registry</span>
+        <span class="topbar__tag">Prototype</span>
+        <a href={REPO}>Source on GitHub</a>
       </div>
-    </nav>
-    <div class="alert alert-warning prototype-banner text-center" role="alert">
-      <strong>Prototype.</strong> Not an official OpenTelemetry page. Data may be incomplete.
-      The official registry is at <a href="https://opentelemetry.io/ecosystem/registry/">opentelemetry.io/ecosystem/registry</a>.
+    </header>
+    <div class="notice" role="note">
+      <div class="wrap">
+        This is a prototype, not an official OpenTelemetry page, and its data may be incomplete. The official registry is at{' '}
+        <a href="https://opentelemetry.io/ecosystem/registry/">opentelemetry.io/ecosystem/registry</a>.
+      </div>
     </div>
 
-    <main class="container py-4">
-      <h1>Registry</h1>
-      <p class="lead">Find applications and libraries that you can get OpenTelemetry telemetry from.</p>
-      <p>
-        Each entry is one application or library, called what its own ecosystem calls it, with every way to instrument it listed
-        beneath: native support first, then first-party integrations, then OpenTelemetry-maintained instrumentation, then third-party
-        instrumentation.
-      </p>
-
-      <div class="pb-4">
-        <form id="searchForm">
-          <div class="input-group">
-            <span class="input-group-text" id="result-count">Search {entries.length} entries</span>
-            <input class="form-control w-auto" id="input-s" type="text" name="s" placeholder="Type to search…" aria-label="Registry search input field" />
-            <button type="submit" class="btn btn-outline-success">Submit</button>
-            <button type="button" class="btn btn-outline-danger" id="reset">Reset</button>
-
-            <button class="btn btn-outline-secondary dropdown-toggle" id="languageDropdown" data-label="Language" type="button" data-bs-toggle="dropdown" aria-expanded="false">Language</button>
-            <ul class="dropdown-menu" id="languageFilter">
-              <li><a href="#" data-value="all" class="dropdown-item">Any Language</a></li>
-              <li><hr class="dropdown-divider" /></li>
-              {languages.filter((l) => OFFICIAL.includes(l)).map((l) => <li><a href="#" data-value={l} class="dropdown-item">{languageName(l)}</a></li>)}
-              <li><hr class="dropdown-divider" /></li>
-              {languages.filter((l) => !OFFICIAL.includes(l)).map((l) => <li><a href="#" data-value={l} class="dropdown-item">{languageName(l)}</a></li>)}
-            </ul>
-
-            <button class="btn btn-outline-secondary dropdown-toggle" id="tierDropdown" data-label="Source" type="button" data-bs-toggle="dropdown" aria-expanded="false">Source</button>
-            <ul class="dropdown-menu" id="tierFilter">
-              <li><a href="#" data-value="all" class="dropdown-item">Any Source</a></li>
-              {TIERS.map(([value, text]) => <li><a href="#" data-value={value} class="dropdown-item">{text}</a></li>)}
-            </ul>
-
-            <button class="btn btn-outline-secondary dropdown-toggle" id="kindDropdown" data-label="Type" type="button" data-bs-toggle="dropdown" aria-expanded="false">Type</button>
-            <ul class="dropdown-menu" id="kindFilter">
-              <li><a href="#" data-value="all" class="dropdown-item">Any Type</a></li>
-              <li><a href="#" data-value="application" class="dropdown-item">Application</a></li>
-              <li><a href="#" data-value="library" class="dropdown-item">Library</a></li>
-            </ul>
-          </div>
+    <main class="wrap">
+      <div class="intro">
+        <h1>Registry</h1>
+        <p>Find out how to get OpenTelemetry telemetry from the libraries and applications you run.</p>
+        <form class="search" id="searchForm" role="search">
+          <label class="visually-hidden" for="input-s">Search the registry</label>
+          <svg aria-hidden="true"><use href="#i-search"></use></svg>
+          <input id="input-s" type="search" name="s" placeholder={`Search ${entries.length} libraries and applications`} autocomplete="off" spellcheck="false" />
         </form>
       </div>
 
-      <div class="mx-auto">
-        <p class="text-center text-body-secondary d-none" id="no-results">No entries match.</p>
-        <ul class="list-unstyled" id="registry-list" data-source="/registry.json">
-          {entries.map((entry, index) => <Card entry={entry} index={index} languageName={languageName} />)}
-        </ul>
+      <div class="layout">
+        <aside class="facets" aria-label="Filters">
+          <section class="facet">
+            <h2>Language</h2>
+            <ul id="languageFilter">
+              <li><button type="button" data-value="all" aria-pressed="true">All <span class="n">{entries.length}</span></button></li>
+              {languages.map((l) => (
+                <li><button type="button" data-value={l} aria-pressed="false">{languageName(l)} <span class="n">{perLanguage[l]}</span></button></li>
+              ))}
+            </ul>
+          </section>
+          <section class="facet">
+            <h2>Support</h2>
+            <ul id="tierFilter">
+              <li><button type="button" data-value="all" aria-pressed="true">Any <span class="n">{entries.length}</span></button></li>
+              {Object.entries(TIER_NAMES).map(([tier, text]) => (
+                <li>
+                  <button type="button" data-value={tier} aria-pressed="false">
+                    <span class={`tier tier--${tier}`}>{text}</span> <span class="n">{perTier[tier] ?? 0}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <p>Where there is more than one, they are listed in this order.</p>
+          </section>
+          <section class="facet">
+            <h2>Kind</h2>
+            <ul id="kindFilter">
+              <li><button type="button" data-value="all" aria-pressed="true">All <span class="n">{entries.length}</span></button></li>
+              <li><button type="button" data-value="library" aria-pressed="false">Libraries <span class="n">{perKind.library ?? 0}</span></button></li>
+              <li><button type="button" data-value="application" aria-pressed="false">Applications <span class="n">{perKind.application ?? 0}</span></button></li>
+            </ul>
+          </section>
+        </aside>
+
+        <section class="results" aria-label="Results">
+          <div class="results__bar">
+            <p id="result-count" aria-live="polite">{entries.length} entries</p>
+            <button type="button" class="linklike" id="reset" hidden>Clear search and filters</button>
+          </div>
+          <div class="table" id="results-table">
+            <table id="registry-list" data-source="/registry.json">
+              <caption class="visually-hidden">Libraries and applications, and what gives you OpenTelemetry telemetry from each</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Library or application</th>
+                  <th scope="col">Get telemetry with</th>
+                  <th scope="col">Support</th>
+                </tr>
+              </thead>
+              {entries.map((entry, index) => <Entry entry={entry} index={index} />)}
+            </table>
+          </div>
+          <div class="empty" id="no-results" hidden>
+            <p>Nothing matches.</p>
+            <p>Try a shorter name, or <button type="button" class="linklike" id="reset-empty">clear the search and filters</button>.</p>
+          </div>
+        </section>
       </div>
 
-      <hr class="my-5" />
-      <h2 class="h4" id="add">Add or fix a record</h2>
-      <p>
-        A record is one small file named after a package, saying which package it instruments. Repository, licence, tier and CNCF
-        status are read from the package registries and GitHub when the site is built. A record whose package or links are gone, or whose
-        repository is archived, is hidden, and removed after 30 days.
-        See the <a href={`${REPO}#readme`}>README</a> for the format.
-      </p>
+      <section class="about" id="about">
+        <h2>What the kinds of support mean</h2>
+        <p>
+          {Object.entries(TIER_NAMES).map(([tier, text]) => (
+            <Fragment><span class={`tier tier--${tier}`}><strong>{text}:</strong></span> {TIER_MEANS[tier]}<br /></Fragment>
+          ))}
+        </p>
+        <h2 id="add">Add or fix a record</h2>
+        <p>
+          A record is one small file named after a package, saying which package it instruments. Repository, licence, support and CNCF
+          status are read from the package registries and GitHub when the site is built. A record whose package or links are gone, or
+          whose repository is archived, is hidden, and removed after 30 days. See the <a href={`${REPO}#readme`}>README</a> for the
+          format.
+        </p>
+        <p>For scripts and AI assistants, the whole registry is one file: <a href="/registry.json"><code>registry.json</code></a>.</p>
+      </section>
     </main>
 
-    <footer class="navbar-registry text-white-50 py-4 mt-5">
-      <div class="container small">
+    <footer class="footer">
+      <div class="wrap">
         Prototype of a leaner registry for OpenTelemetry. OpenTelemetry-maintained instrumentation comes from the{' '}
-        <a class="text-white" href="https://explorer.opentelemetry.io">Ecosystem Explorer</a>.
+        <a href="https://explorer.opentelemetry.io">Ecosystem Explorer</a>.
       </div>
     </footer>
 
     <script>
-      import 'bootstrap/js/dist/dropdown';
       import '../scripts/search.ts';
     </script>
   </body>

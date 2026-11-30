@@ -35,6 +35,12 @@ test('native support is an option without a package: it is the entry itself', ()
   assert.deepEqual(e, { instruments: 'github:kubernetes/kubernetes', cncf: 'graduated', options: [{ tier: 'native', docs: 'https://kubernetes.io/docs/x', license: 'Apache-2.0' }] });
 });
 
+test('an entry that is its own package keeps its repository, because its id does not give it', () => {
+  const repo = 'https://github.com/open-telemetry/opentelemetry-js-contrib/tree/main/packages/instrumentation-dns';
+  const dns = item('npm:@opentelemetry/instrumentation-dns', { instruments: 'npm:@opentelemetry/instrumentation-dns', self: true, how: 'itself', tier: 'otel', repo });
+  assert.deepEqual(buildRegistry([dns], noLookup, noCncf, [])[0].options, [{ tier: 'otel', repo }]);
+});
+
 test('a closed product keeps its name', () => {
   const p = item('web:claude-code', { instruments: 'web:claude-code', self: true, how: 'itself', tier: 'native', name: 'Claude Code', docs: 'https://code.claude.com/docs' });
   assert.deepEqual(buildRegistry([p], noLookup, noCncf, [])[0], { instruments: 'web:claude-code', name: 'Claude Code', options: [{ tier: 'native', docs: 'https://code.claude.com/docs' }] });

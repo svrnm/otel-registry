@@ -51,26 +51,24 @@ export function matches(entry: { language?: string; kind: string; tiers: string[
   return (!f.language || entry.language === f.language) && (!f.kind || entry.kind === f.kind) && (!f.tier || entry.tiers.includes(f.tier));
 }
 
+const KEYS = ['language', 'tier', 'kind'] as const;
+
 function init() {
   const list = document.getElementById('registry-list')!;
-  const cards = [...list.querySelectorAll<HTMLElement>('.registry-entry')];
+  const entries = [...list.querySelectorAll<HTMLElement>('.registry-entry')];
   const input = document.getElementById('input-s') as HTMLInputElement;
   const count = document.getElementById('result-count')!;
+  const table = document.getElementById('results-table')!;
   const empty = document.getElementById('no-results')!;
+  const reset = document.getElementById('reset')!;
   const filters = readParams(location.search);
   let index: MiniSearch | undefined;
 
-  const labelFor = (key: 'language' | 'tier' | 'kind') => {
-    const button = document.getElementById(`${key}Dropdown`)!;
-    const item = filters[key] ? document.querySelector<HTMLElement>(`#${key}Filter [data-value="${CSS.escape(filters[key]!)}"]`) : null;
-    button.textContent = item?.textContent?.trim() || button.dataset.label!;
-  };
-
   async function ranked(query: string): Promise<string[]> {
     if (!index) {
-      const entries: any[] = await (await fetch(list.dataset.source!)).json();
+      const data: any[] = await (await fetch(list.dataset.source!)).json();
       index = new MiniSearch(SEARCH);
-      index.addAll(searchDocs(entries));
+      index.addAll(searchDocs(data));
     }
     return index.search(query).map((r) => String(r.id));
   }
@@ -79,32 +77,40 @@ function init() {
     const order = filters.s ? await ranked(filters.s) : null;
     const rank = order ? new Map(order.map((id, i) => [id, i])) : null;
     let shown = 0;
-    for (const card of cards) {
+    for (const entry of entries) {
       const visible =
-        matches({ language: card.dataset.language || undefined, kind: card.dataset.kind!, tiers: card.dataset.tiers!.split(' ') }, filters) &&
-        (!rank || rank.has(card.dataset.index!));
-      card.classList.toggle('d-none', !visible);
+        matches({ language: entry.dataset.language || undefined, kind: entry.dataset.kind!, tiers: entry.dataset.tiers!.split(' ') }, filters) &&
+        (!rank || rank.has(entry.dataset.index!));
+      entry.hidden = !visible;
       if (visible) shown++;
     }
     // Best match first while searching, alphabetical otherwise.
-    const sorted = rank ? [...cards].sort((a, b) => (rank.get(a.dataset.index!) ?? Infinity) - (rank.get(b.dataset.index!) ?? Infinity)) : cards;
+    const sorted = rank ? [...entries].sort((a, b) => (rank.get(a.dataset.index!) ?? Infinity) - (rank.get(b.dataset.index!) ?? Infinity)) : entries;
     list.append(...sorted);
-    count.textContent = `${shown} of ${cards.length} entries`;
-    empty.classList.toggle('d-none', shown > 0);
+
+    const active = Object.values(filters).some(Boolean);
+    count.textContent = active ? `${shown} of ${entries.length} entries` : `${entries.length} entries`;
+    reset.hidden = !active;
+    table.hidden = shown === 0;
+    empty.hidden = shown > 0;
+    for (const key of KEYS) {
+      for (const button of document.querySelectorAll<HTMLElement>(`#${key}Filter [data-value]`)) {
+        button.setAttribute('aria-pressed', String(button.dataset.value === (filters[key] ?? 'all')));
+      }
+    }
 
     const params = new URLSearchParams(Object.entries(filters).filter(([, v]) => v) as [string, string][]);
     history.replaceState(null, '', params.size ? `?${params}` : location.pathname);
   }
 
-  for (const key of ['language', 'tier', 'kind'] as const) {
-    labelFor(key);
-    document.getElementById(`${key}Filter`)!.addEventListener('click', (ev) => {
+  for (const key of KEYS) {
+    document.getElementById(`${key}Filter`)!.addEventListener('click', async (ev) => {
       const item = (ev.target as HTMLElement).closest<HTMLElement>('[data-value]');
       if (!item) return;
-      ev.preventDefault();
       filters[key] = item.dataset.value === 'all' ? undefined : item.dataset.value;
-      labelFor(key);
-      apply();
+      await apply();
+      // The rail stays in view while the list scrolls, so bring a filtered list back to its top.
+      if (table.getBoundingClientRect().top < 0) table.scrollIntoView();
     });
   }
 
@@ -122,12 +128,13 @@ function init() {
     filters.s = input.value.trim() || undefined;
     apply();
   });
-  document.getElementById('reset')!.addEventListener('click', () => {
+  const clear = () => {
     input.value = '';
-    for (const k of ['s', 'language', 'tier', 'kind'] as const) filters[k] = undefined;
-    for (const key of ['language', 'tier', 'kind'] as const) labelFor(key);
+    for (const k of ['s', ...KEYS] as const) filters[k] = undefined;
     apply();
-  });
+  };
+  reset.addEventListener('click', clear);
+  document.getElementById('reset-empty')!.addEventListener('click', clear);
 
   apply();
 }

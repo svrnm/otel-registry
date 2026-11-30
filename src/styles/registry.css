@@ -1,0 +1,603 @@
+/*
+ * The registry page. Plain CSS, no framework.
+ *
+ * Structure follows the Ecosystem Explorer's list page: a filter rail with counts beside one
+ * table. Colour is OpenTelemetry's blue and orange, and is spent in one place: the dot that
+ * says who supports an entry. Names are sans-serif; what you type to install is monospace.
+ */
+
+:root {
+  color-scheme: light dark;
+  --page: #f5f6fb;
+  --surface: #fff;
+  --head: #fafbfe;
+  --ink: #1f2330;
+  --muted: #5a6172;
+  --line: #dfe3ee;
+  --line-soft: #eceef5;
+  --hover: #f4f6fd;
+  --link: #4558a8;
+  --otel-blue: #4f62ad;
+  --otel-navy: #3d4c86;
+  --otel-orange: #f5a800;
+  --dot-grey: #8a90a2;
+  --notice-bg: #fff5d1;
+  --notice-ink: #5a4300;
+  --sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #14161f;
+    --surface: #1b1e2a;
+    --head: #1f2230;
+    --ink: #e7e9f1;
+    --muted: #a3a9ba;
+    --line: #2f3346;
+    --line-soft: #262a3a;
+    --hover: #222639;
+    --link: #a3b1f2;
+    --otel-blue: #7f92e0;
+    --dot-grey: #7d8397;
+    --notice-bg: #33290a;
+    --notice-ink: #f1dc9c;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 1rem/1.5 var(--sans);
+  -webkit-text-size-adjust: 100%;
+}
+
+a {
+  color: var(--link);
+}
+
+:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+  border-radius: 0.25rem;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.wrap {
+  max-width: 82rem;
+  margin-inline: auto;
+  padding-inline: 1.5rem;
+}
+
+/* ---------- Top bar and prototype notice ---------- */
+
+.topbar {
+  background: var(--otel-navy);
+  color: #fff;
+}
+
+.topbar .wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.25rem;
+}
+
+.topbar__brand {
+  font-weight: 600;
+  font-size: 1.0625rem;
+}
+
+.topbar__tag {
+  padding: 0.0625rem 0.5rem;
+  border-radius: 0.25rem;
+  background: var(--otel-orange);
+  color: #1f2330;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.topbar a {
+  margin-left: auto;
+  color: #fff;
+  font-size: 0.9375rem;
+  text-decoration: none;
+}
+
+.topbar a:hover {
+  text-decoration: underline;
+}
+
+.notice {
+  margin: 0;
+  background: var(--notice-bg);
+  color: var(--notice-ink);
+  font-size: 0.875rem;
+}
+
+.notice .wrap {
+  padding-block: 0.5rem;
+}
+
+.notice a {
+  color: inherit;
+}
+
+/* ---------- Title and search ---------- */
+
+.intro {
+  padding-block: 2.5rem 2rem;
+}
+
+.intro h1 {
+  margin: 0;
+  font-size: 2.25rem;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+}
+
+.intro p {
+  max-width: 38rem;
+  margin: 0.5rem 0 1.5rem;
+  color: var(--muted);
+  font-size: 1.125rem;
+}
+
+.search {
+  position: relative;
+  max-width: 44rem;
+}
+
+.search svg {
+  position: absolute;
+  top: 50%;
+  left: 1rem;
+  width: 1.125rem;
+  height: 1.125rem;
+  translate: 0 -50%;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.search input {
+  width: 100%;
+  height: 3.25rem;
+  padding: 0 1rem 0 2.875rem;
+  border: 1px solid #b9bfd2;
+  border-radius: 0.625rem;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.0625rem;
+}
+
+.search input::placeholder {
+  color: var(--muted);
+}
+
+.search input:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--otel-blue) 35%, transparent);
+  outline-offset: 0;
+  border-color: var(--otel-blue);
+  border-radius: 0.625rem;
+}
+
+/* ---------- Layout: filter rail beside the results ---------- */
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem 2rem;
+  align-items: start;
+}
+
+@media (min-width: 62em) {
+  .layout {
+    grid-template-columns: 14.5rem minmax(0, 1fr);
+  }
+
+  .facets {
+    position: sticky;
+    top: 1rem;
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
+  }
+}
+
+/* ---------- Filters ---------- */
+
+.facet + .facet {
+  margin-top: 1.5rem;
+}
+
+.facet h2 {
+  margin: 0 0 0.375rem;
+  padding-inline: 0.625rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.facet ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.facet button {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.3125rem 0.625rem;
+  border: 0;
+  border-radius: 0.375rem;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9375rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.facet button:hover {
+  background: color-mix(in srgb, var(--otel-blue) 9%, transparent);
+}
+
+.facet button[aria-pressed='true'] {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-weight: 600;
+}
+
+.facet .n {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.facet p {
+  margin: 0.5rem 0 0;
+  padding-inline: 0.625rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+@media (max-width: 61.99em) {
+  .facets {
+    display: grid;
+    gap: 1rem;
+  }
+
+  .facet + .facet {
+    margin-top: 0;
+  }
+
+  .facet h2 {
+    padding-inline: 0;
+  }
+
+  /* One line per filter that scrolls sideways, so the results stay close to the search box. */
+  .facet ul {
+    display: flex;
+    gap: 0.375rem;
+    margin-inline: -1.5rem;
+    padding: 2px 1.5rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .facet button {
+    width: auto;
+    white-space: nowrap;
+    padding-block: 0.25rem;
+    box-shadow: inset 0 0 0 1px var(--line);
+    background: var(--surface);
+  }
+
+  .facet button[aria-pressed='true'] {
+    box-shadow: inset 0 0 0 2px var(--otel-blue);
+  }
+
+  .facet .n {
+    margin-left: 0.125rem;
+  }
+
+  .facet p {
+    padding-inline: 0;
+  }
+}
+
+/* ---------- Who supports it: the one place colour is used ---------- */
+
+.tier {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.tier::before {
+  content: '';
+  flex: none;
+  width: 0.5625rem;
+  height: 0.5625rem;
+  border-radius: 50%;
+}
+
+/* Filled: part of the project itself, or of OpenTelemetry. Ring: a separate package by someone. */
+.tier--native::before {
+  background: var(--otel-orange);
+}
+
+.tier--first-party::before {
+  box-shadow: inset 0 0 0 2px var(--otel-orange);
+}
+
+.tier--otel::before {
+  background: var(--otel-blue);
+}
+
+.tier--third-party::before {
+  box-shadow: inset 0 0 0 2px var(--dot-grey);
+}
+
+/* ---------- Results ---------- */
+
+.results__bar {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  min-height: 1.75rem;
+  margin-bottom: 0.5rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.results__bar p {
+  margin: 0;
+}
+
+.linklike {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.table {
+  border: 1px solid var(--line);
+  border-radius: 0.625rem;
+  background: var(--surface);
+  overflow: clip;
+}
+
+.table table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 0.5625rem 1rem;
+  background: var(--head);
+  box-shadow: inset 0 -1px 0 var(--line);
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.table tbody th,
+.table tbody td {
+  padding: 0.6875rem 1rem;
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+}
+
+/* A line between entries, none between the rows of one entry: they belong together. */
+.table tbody + tbody > tr:first-child > * {
+  border-top: 1px solid var(--line-soft);
+}
+
+.table tbody > tr + tr > td {
+  padding-top: 0;
+}
+
+.table tbody:hover {
+  background: var(--hover);
+}
+
+.c-name {
+  width: 33%;
+}
+
+.c-tier {
+  width: 9.75rem;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.name {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+a.name:hover,
+.pkg:hover {
+  text-decoration: underline;
+}
+
+/* What you type to install, set the way a terminal shows it. */
+.pkg {
+  font-family: var(--mono);
+  font-size: 0.84375rem;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.sub {
+  display: block;
+  margin-top: 0.0625rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.sub > * + * {
+  margin-left: 0.75rem;
+}
+
+/* Links on the quiet line stay quiet until pointed at. */
+.sub a {
+  color: inherit;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: 0.15em;
+}
+
+.sub a:hover {
+  color: var(--link);
+}
+
+.also {
+  margin-left: 0.5rem;
+}
+
+.also {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.chip {
+  padding: 0 0.375rem;
+  border: 1px solid var(--line);
+  border-radius: 0.25rem;
+  font-size: 0.75rem;
+}
+
+.empty {
+  padding: 2.5rem 1rem;
+  border: 1px dashed var(--line);
+  border-radius: 0.625rem;
+  text-align: center;
+}
+
+.empty p {
+  margin: 0 0 0.25rem;
+}
+
+.empty p + p {
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+/* Narrow screens: each entry becomes a short block instead of a table row. */
+@media (max-width: 47.99em) {
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .table table,
+  .table tbody,
+  .table tbody tr,
+  .table tbody th,
+  .table tbody td {
+    display: block;
+    width: auto;
+  }
+
+  .table tbody {
+    padding: 0.75rem 1rem;
+  }
+
+  .table tbody + tbody {
+    border-top: 1px solid var(--line-soft);
+  }
+
+  .table tbody th,
+  .table tbody td,
+  .table tbody > tr + tr > td {
+    padding: 0;
+    border: 0 !important;
+  }
+
+  .c-name {
+    margin-bottom: 0.5rem;
+  }
+
+  .c-tier {
+    margin-top: 0.125rem;
+    font-size: 0.8125rem;
+  }
+
+  .table tbody > tr + tr {
+    margin-top: 0.625rem;
+  }
+}
+
+/* ---------- About and footer ---------- */
+
+.about {
+  max-width: 40rem;
+  margin-top: 4rem;
+}
+
+.about h2 {
+  margin: 2rem 0 0.5rem;
+  font-size: 1.25rem;
+}
+
+.about p {
+  margin: 0 0 0.75rem;
+  color: var(--muted);
+}
+
+.about code {
+  font-family: var(--mono);
+  font-size: 0.875em;
+}
+
+.footer {
+  margin-top: 4rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.footer .wrap {
+  padding-block: 1.5rem;
+}

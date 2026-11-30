@@ -1,0 +1,68 @@
+---
+// One entry of the table: an instrumented library or application, and one row per way to get
+// telemetry from it, best first. An entry is its own <tbody>, so the search can hide or move it
+// as a unit. Names, labels and links are derived from the ids; the data does not repeat them.
+import type { RegistryEntry } from '../registry/merge.ts';
+import { languageOf, pageOf } from '../registry/ids.ts';
+import { heading, kindOf, rowOf, TIER_NAMES, typeLabel } from '../registry/display.ts';
+
+interface Props {
+  entry: RegistryEntry;
+  index: number;
+}
+const { entry, index } = Astro.props;
+const name = heading(entry);
+const home = pageOf(entry.instruments);
+const type = typeLabel(entry.instruments);
+// Long ids wrap after a separator instead of in the middle of a word.
+const parts = (id: string) => id.split(/(?<=[/.:])/);
+---
+
+<tbody
+  class="registry-entry"
+  data-index={index}
+  data-kind={kindOf(entry)}
+  data-language={languageOf(entry.instruments) ?? ''}
+  data-tiers={[...new Set(entry.options.map((o) => o.tier))].join(' ')}
+>
+  {entry.options.map((o, i) => {
+    const row = rowOf(entry, o);
+    return (
+      <tr>
+        {i === 0 && (
+          <th scope="rowgroup" rowspan={entry.options.length} class="c-name">
+            {home ? (
+              <a class="name" href={home} target="_blank" rel="noopener">{parts(name).map((p) => <Fragment>{p}<wbr /></Fragment>)}</a>
+            ) : (
+              <span class="name">{name}</span>
+            )}
+            {(type || entry.cncf) && (
+              <span class="sub">
+                {type && <span>{type}</span>}
+                {entry.cncf && <span class="chip">CNCF {entry.cncf}</span>}
+              </span>
+            )}
+          </th>
+        )}
+        <td class="c-pkg">
+          {row.isPackage ? (
+            <a class="pkg" href={row.href} target="_blank" rel="noopener">{parts(row.label).map((p) => <Fragment>{p}<wbr /></Fragment>)}</a>
+          ) : (
+            row.label
+          )}
+          {row.type && <span class="also">{row.type}</span>}
+          {(o.license || row.docs || row.source) && (
+            <span class="sub">
+              {o.license && <span>{o.license}</span>}
+              {row.docs && <a href={row.docs} target="_blank" rel="noopener" aria-label={`Documentation for ${name}`}>Docs</a>}
+              {row.source && (
+                <a href={row.source} target="_blank" rel="noopener" aria-label={`Source code of ${row.isPackage ? row.label : name}`}>Source</a>
+              )}
+            </span>
+          )}
+        </td>
+        <td class="c-tier"><span class={`tier tier--${o.tier}`}>{TIER_NAMES[o.tier]}</span></td>
+      </tr>
+    );
+  })}
+</tbody>

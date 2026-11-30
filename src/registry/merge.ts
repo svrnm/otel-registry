@@ -1,7 +1,7 @@
 // Groups instrumentations into the list the page renders: one entry per instrumented thing,
 // best option first. An entry carries facts only; names, labels, languages and links to
 // registry pages follow from the ids and are derived where they are shown.
-import { nameOf, typeOf } from './ids.ts';
+import { nameOf, repoFromId, typeOf } from './ids.ts';
 import type { Id } from './ids.ts';
 import { TIERS } from './records.ts';
 import type { Tier } from './records.ts';
@@ -52,8 +52,8 @@ export function buildRegistry(items: Instrumentation[], lookup: Lookup, cncf: Ma
     e.options.push({
       ...(i.self ? {} : { package: i.id }),
       tier: i.tier,
-      // A native option lives in the entry itself; its repository follows from the id.
-      ...(i.repo && !i.self ? { repo: i.repo } : {}),
+      // Left out only where the entry's own id already gives it, as a GitHub id does.
+      ...(i.repo && !(i.self && i.repo === repoFromId(i.instruments)) ? { repo: i.repo } : {}),
       ...(i.docs ? { docs: i.docs } : {}),
       ...(i.license ? { license: i.license } : {}),
     });

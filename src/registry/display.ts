@@ -13,6 +13,9 @@ const TYPE_LABELS: Record<string, string> = {
   npm: 'npm', pypi: 'PyPI', gem: 'RubyGems', nuget: 'NuGet', maven: 'Maven', go: 'Go', crates: 'crates.io', hex: 'Hex', packagist: 'Packagist', github: 'GitHub', javaagent: 'Java agent',
 };
 
+/** The four kinds of support, in the order they are listed. */
+export const TIER_NAMES: Record<string, string> = { native: 'Native', 'first-party': 'First party', otel: 'OpenTelemetry', 'third-party': 'Third party' };
+
 export const typeLabel = (id: Id): string | undefined => TYPE_LABELS[typeOf(id)];
 
 /** The card heading: a closed product's name, otherwise the id as its ecosystem writes it. */
@@ -27,17 +30,21 @@ export function ownerOf(url: string | undefined): string | undefined {
   return url ? /^https?:\/\/github\.com\/([^/\s]+)\//i.exec(url)?.[1] : undefined;
 }
 
+// What a row says where there is no package to name: the entry itself is what you use.
+const ITSELF: Record<string, string> = { javaagent: 'Part of the Java agent', github: 'This project', web: 'This project' };
+
 /**
- * One row of a card. Nothing is said twice: support that needs no package has no label, a
- * package's ecosystem is named only where it is not the card's, and each place is linked once.
- * The label goes to the package's page (its repository where it has no page), and the source
- * is left out when the label or the card heading already goes there.
+ * One row of an entry: what to install, and where each link goes. A package's ecosystem is
+ * named only where it is not the entry's, and each place is linked once: the label goes to
+ * the package's page (its repository where it has no page), and the source is left out when
+ * the label or the entry's name already goes there.
  */
-export function rowOf(e: EntryLike, o: { package?: Id; repo?: string; docs?: string }) {
+export function rowOf(e: EntryLike, o: { package?: Id; tier?: string; repo?: string; docs?: string }) {
   const repo = o.repo ?? (o.package ? undefined : repoFromId(e.instruments));
   const href = o.package ? (pageOf(o.package) ?? repo) : undefined;
   return {
-    label: o.package && nameOf(o.package),
+    label: o.package ? nameOf(o.package) : o.tier === 'native' ? 'Built in' : (ITSELF[typeOf(e.instruments)] ?? 'This package'),
+    isPackage: !!o.package,
     type: o.package && typeOf(o.package) !== typeOf(e.instruments) ? typeLabel(o.package) : undefined,
     href,
     docs: o.docs,

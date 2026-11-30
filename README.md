@@ -31,7 +31,7 @@ instruments:
 instruments: npm:@nestjs/core
 ```
 
-Everything that instruments the same package ends up on one card.
+Everything that instruments the same package ends up in one entry.
 
 **Leave `instruments` out when the registry already says it.** Python
 instrumentation packages declare what they instrument on PyPI, so their file is
@@ -146,8 +146,8 @@ installing anything.
   and merges it.
 - A network or API error never marks anything.
 
-A check applies to one record. A card stays visible as long as one record on it
-is left.
+A check applies to one record. An entry stays visible as long as one record in
+it is left.
 
 ## Run it locally
 
@@ -171,8 +171,8 @@ nothing is checked.
   and GitHub, runs the checks and writes `public/registry.json` and
   `report.json`.
 - `src/pages/`, `src/components/`: one Astro page that renders
-  `registry.json`. It keeps the look of today's registry with more compact
-  cards, and is meant to be replaceable.
+  `registry.json` as a search box, filters and one table, in plain CSS. It is
+  meant to be replaceable.
 - `.github/workflows/`: the pull-request check and the weekly scan.
 The records were converted from the registry data in
 [open-telemetry/opentelemetry.io](https://github.com/open-telemetry/opentelemetry.io/tree/main/data/registry).

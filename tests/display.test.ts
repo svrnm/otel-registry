@@ -17,23 +17,31 @@ test('something on GitHub or the web with native support is an application; ever
   assert.equal(kindOf({ instruments: 'github:nginx/nginx', options: [{ package: 'github:nginx/nginx-otel', tier: 'first-party' }] }), 'library');
 });
 
-test('a row links each place once: the label to the package, the source only where that is somewhere else', () => {
+test('a row says what to install and links each place once', () => {
   const repo = 'https://github.com/pragmaticivan/nestjs-otel';
   // A package in a registry: the label goes to the registry, the source to the repository.
-  assert.deepEqual(rowOf(lib, { package: 'npm:nestjs-otel', repo }), { label: 'nestjs-otel', type: undefined, href: 'https://www.npmjs.com/package/nestjs-otel', docs: undefined, source: repo });
+  assert.deepEqual(rowOf(lib, { package: 'npm:nestjs-otel', tier: 'third-party', repo }), {
+    label: 'nestjs-otel', isPackage: true, type: undefined, href: 'https://www.npmjs.com/package/nestjs-otel', docs: undefined, source: repo,
+  });
   // A package that only lives on GitHub: its page is its repository.
   const dir = 'https://github.com/open-telemetry/opentelemetry-android/tree/HEAD/instrumentation/okhttp3';
-  assert.equal(rowOf(lib, { package: 'github:open-telemetry/opentelemetry-android/instrumentation/okhttp3', repo: dir }).source, undefined);
+  assert.equal(rowOf(lib, { package: 'github:open-telemetry/opentelemetry-android/instrumentation/okhttp3', tier: 'otel', repo: dir }).source, undefined);
   // A Java agent module has no page of its own: the label goes to its repository.
-  const agent = rowOf(lib, { package: 'javaagent:jedis', repo: 'https://github.com/open-telemetry/x/tree/main/jedis' });
+  const agent = rowOf(lib, { package: 'javaagent:jedis', tier: 'otel', repo: 'https://github.com/open-telemetry/x/tree/main/jedis' });
   assert.deepEqual([agent.href, agent.source], ['https://github.com/open-telemetry/x/tree/main/jedis', undefined]);
-  // Its ecosystem is named only where it is not the card's: an npm card does not say "npm" on every row.
+  // Its ecosystem is named only where it is not the entry's: an npm entry does not say "npm" on every row.
   assert.deepEqual([agent.label, agent.type], ['jedis', 'Java agent']);
-  // Native support has no package to name, and in a GitHub project the heading already links the repository.
-  assert.deepEqual(rowOf(app, app.options[0]), { label: undefined, type: undefined, href: undefined, docs: 'https://k8s.io/x', source: undefined });
+});
+
+test('a row with no package says why there is nothing to name', () => {
+  // Native support in a GitHub project: nothing to install, and the heading already links the repository.
+  assert.deepEqual(rowOf(app, app.options[0]), { label: 'Built in', isPackage: false, type: undefined, href: undefined, docs: 'https://k8s.io/x', source: undefined });
   // Native support in a package: the heading links the registry, so the repository is worth its own link.
-  const native = rowOf({ instruments: 'nuget:MassTransit', options: [] }, { repo: 'https://github.com/MassTransit/MassTransit' });
-  assert.deepEqual([native.href, native.source], [undefined, 'https://github.com/MassTransit/MassTransit']);
+  const native = rowOf({ instruments: 'nuget:MassTransit', options: [] }, { tier: 'native', repo: 'https://github.com/MassTransit/MassTransit' });
+  assert.deepEqual([native.label, native.source], ['Built in', 'https://github.com/MassTransit/MassTransit']);
+  // Instrumentation that names nothing it instruments is the entry itself.
+  const self = (instruments: `${string}:${string}`) => rowOf({ instruments, options: [] }, { tier: 'otel' }).label;
+  assert.deepEqual([self('npm:@opentelemetry/instrumentation-dns'), self('javaagent:executors'), self('github:open-telemetry/x/anr')], ['This package', 'Part of the Java agent', 'This project']);
 });
 
 test('typeLabel and ownerOf', () => {

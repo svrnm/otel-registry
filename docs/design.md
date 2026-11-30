@@ -25,8 +25,8 @@ review it. If it works, it moves to `registry.opentelemetry.io`.
 
 ## Goals
 
-1. A standalone repo and static site that keeps the look of today's registry
-   page (search box, filters, cards).
+1. A standalone repo and a static site with what today's registry page offers:
+   a search box, filters and a list.
 2. Scope is instrumentation only: one entry per instrumented application or
    library.
 3. Each entry lists the ways to instrument it, ordered by tier: native, then
@@ -121,7 +121,7 @@ instruments: npm:@nestjs/core
   empty or a comment.
 - A record with no `instruments`, and none declared, is native support: the
   package emits telemetry itself.
-- **A card is everything with the same `instruments` id.** Nobody has to find
+- **An entry is everything with the same `instruments` id.** Nobody has to find
   or edit another contributor's file.
 
 ### Fields
@@ -179,9 +179,9 @@ pages follow from the ids and are derived on the page.
 ### Known limits
 
 - A library published as several packages (`langchain` and `langchain-core`)
-  becomes several cards.
+  becomes several entries.
 - Platform signals such as Android ANR have nothing to name; each is its own
-  card.
+  entry.
 - C++ and Swift have no dominant registry, so most of those ids are `github:`.
 
 ## Build
@@ -232,8 +232,8 @@ or a fact that is no longer true is not.
 
 - **Per record:** a check fails for one record, which is one file. That record
   is marked, hidden and later removed by deleting the file; other records on
-  the same card stay. A card disappears from the site only when no record on
-  it is left.
+  the same entry stay. An entry disappears from the site only when no record
+  in it is left.
 - **On a pull request:** all checks run, and a new finding in a changed file
   blocks the merge with the reason. Findings the tracking issue already lists
   do not.
@@ -263,20 +263,30 @@ checks add no commits to the repo.
 
 ## Site
 
-One page that keeps the look of today's registry: a search box, filters, and a
-card per instrumented application or library.
+One page: a search box, a filter rail and one table.
 
-- Bootstrap 5, opentelemetry.io's colours, Font Awesome icons, and client-side
-  search with MiniSearch.
-- Filters: language, tier, and application or library.
+The first prototype copied today's registry cards. Cards suit entries that have
+a title, a description and tags; these have two names and three facts, so a
+card was mostly frame. The page now follows the list page of the Ecosystem
+Explorer's design system (`ecosystem-explorer/DESIGN_V1.md`): filters with
+counts beside the results, and the results as one table.
+
+- **Table:** a row group per entry. The first column is the library or
+  application and its ecosystem. The second is what to install, with licence
+  and links on a quiet line beneath, or "Built in" for native support. The
+  third is the kind of support. An entry with several ways to instrument it
+  has one line per way, best first.
+- **Filters:** language, support, and library or application, each option with
+  its count. On a narrow screen they become three rows that scroll sideways.
+- **Type and colour:** names are sans-serif; what you type to install is
+  monospace. Colour is spent in one place, the dot for the kind of support, in
+  OpenTelemetry's orange and blue. Light and dark follow the system setting.
+- **No framework:** plain CSS and the system fonts. Search is client-side with
+  MiniSearch.
 - `?s=` and `?language=` work as they do today. `?component=` is ignored so old
   links still land on the page.
-- A card is two lines for most entries, because there are no titles or
-  descriptions to show. It is headed by what is instrumented and its ecosystem,
-  and has one row per way to instrument it: tier, package, licence, and links
-  to docs and source. Every row has the same shape and nothing is shown twice.
-  CNCF projects carry a badge.
-- A visible "Prototype" banner, and a short section on how to add a record.
+- A visible "Prototype" notice, what the kinds of support mean, how to add a
+  record, and a link to `registry.json` for scripts and AI assistants.
 
 ## Conversion
 
@@ -328,7 +338,7 @@ Manual pass after the script:
 - Exact shape of `registry.json` and `report.json`.
 - How the Explorer repo is fetched, and how each adapter derives ids.
 - Link-check timeouts, retries and concurrency.
-- Card markup details.
+- Markup details.
 
 ## Open questions
 
@@ -344,8 +354,8 @@ These do not block the prototype.
 
 ## Decisions made without explicit confirmation
 
-- Checks apply per record: one bad record does not hide a card that still has
-  a good one.
+- Checks apply per record: one bad record does not hide an entry that still
+  has a good one.
 - There is no `website` field. Every link belongs to a record.
 - Checks run weekly, plus on demand as a rescan.
 - The tracking issue holds the "first failed" date.
