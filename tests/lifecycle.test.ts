@@ -60,7 +60,7 @@ test('a mark whose option could not be checked this run keeps its date', () => {
     'npm/x.yml': { since: '2026-11-01', check: 'links', reason: 'repo link does not resolve' },
     'npm/y.yml': { since: '2026-11-02', check: 'links', reason: 'gone' },
   };
-  const next = updateMarks(prev, [], '2026-11-27', ['npm/x.yml', 'npm/never-marked.yml']);
+  const next = updateMarks(prev, [], '2026-11-27', { 'npm/x.yml': [prev['npm/x.yml'].check], 'npm/never-marked.yml': ['links'] });
   assert.deepEqual(next, { 'npm/x.yml': prev['npm/x.yml'] });
 });
 
@@ -103,4 +103,18 @@ test('removal threshold comes from the environment and defaults to 30', async ()
   assert.equal(thresholdDays('7'), 7);
   assert.equal(thresholdDays('-1'), 30);
   assert.equal(thresholdDays('soon'), 30);
+});
+
+test('a mark clears once its own check has an answer, whatever else could not be checked', () => {
+  // A closed product has no registry and often no repository: those checks never have an answer.
+  const prev: Marks = { 'web/claude-code.yml': { since: '2026-11-02', check: 'links', reason: 'docs link does not resolve' } };
+  assert.deepEqual(updateMarks(prev, [], '2026-11-09', { 'web/claude-code.yml': ['abandoned', 'repo', 'licence'] }), {});
+  // While the link itself cannot be reached, the mark stays as it was.
+  assert.deepEqual(updateMarks(prev, [], '2026-11-09', { 'web/claude-code.yml': ['links'] }), prev);
+});
+
+test('parseIssue reads the marks from the end of the body, where they are written', () => {
+  const marks: Marks = { 'npm/x.yml': { since: '2026-11-01', check: 'links', reason: 'gone' } };
+  const body = `| \`npm/<!-- marks.yml\` | links | x |\n\n${renderIssue(marks, '2026-11-27').split('\n').slice(-3).join('\n')}`;
+  assert.deepEqual(parseIssue(body), marks);
 });

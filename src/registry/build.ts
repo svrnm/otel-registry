@@ -12,12 +12,12 @@ import { dirname } from 'node:path';
 import { parseArgs } from 'node:util';
 import { loadRecords } from './records.ts';
 import { applyExplorerMap, fetchExplorer, readExplorer, readExplorerMap } from './explorer.ts';
-import { lookupAll } from './registries.ts';
+import { lookupAll, tooManyMissing, unanswered } from './registries.ts';
 import type { Lookup } from './registries.ts';
 import { instrumentedIds, repoOf, resolve } from './resolve.ts';
 import { fetchFacts, fetchLandscape, repoKey } from './facts.ts';
 import type { CncfLevel } from './facts.ts';
-import { checkLinks, linksToCheck, runChecks, unknownFiles } from './checks.ts';
+import { checkLinks, linksToCheck, runChecks, unknownChecks } from './checks.ts';
 import type { LinkStatus } from './checks.ts';
 import { buildRegistry } from './merge.ts';
 import { parseIssue } from './lifecycle.ts';
@@ -54,6 +54,15 @@ try {
   const lookup: Lookup = await ask(files.map((f) => f.id));
   for (const [id, info] of await ask(instrumentedIds(files, [], lookup).filter((id) => !lookup.has(id)))) lookup.set(id, info);
 
+  // What a registry says decides what a record instruments, its tier and whether it is shown.
+  // Without an answer the build stops, and the last deploy stays, rather than publish a guess.
+  if (!offline) {
+    const silent = unanswered(lookup);
+    if (silent.length) throw new Error(`${silent.length} package lookup(s) got no answer after retrying: ${silent.slice(0, 8).join(', ')}${silent.length > 8 ? ', ...' : ''}. Nothing is built from a guess; run it again.`);
+    const odd = tooManyMissing(lookup);
+    if (odd.length) throw new Error(`${odd.join('; ')}. That looks like a registry changing, not packages being withdrawn; nothing is marked. Check src/registry/registries.ts against the registry's API.`);
+  }
+
   // GitHub is asked about every record's repository, and about what a record instruments
   // where that is in no package registry: its language is read from there.
   const repos = resolve(files, explorer, lookup, new Map())
@@ -61,6 +70,9 @@ try {
     .map(repoKey)
     .filter((k): k is string => !!k);
   const facts = await fetchFacts([...new Set(repos)], token);
+  // The same caution for GitHub: many repositories "not found" at once is a token or an API problem.
+  const gone = [...facts.values()].filter((f) => f !== 'unknown' && !f.exists).length;
+  if (gone >= 5 && gone * 5 > facts.size) throw new Error(`${gone} of ${facts.size} repositories are reported missing at once. That looks like a problem with the token or the GitHub API; nothing is marked.`);
   const items = resolve(files, explorer, lookup, facts);
   const cncf = offline ? new Map<string, CncfLevel>() : await fetchLandscape();
   const links = offline ? new Map<string, LinkStatus>() : await checkLinks(linksToCheck(items));
@@ -73,7 +85,7 @@ try {
   const readings = items.filter((i) => i.file).map((i) => ({ file: i.file!, instruments: i.instruments, how: i.how, tier: i.tier }));
 
   write(values.out, registry);
-  write(values.report, { generatedAt: new Date().toISOString(), tokenUsed: !!token, findings, unknown: unknownFiles(items, lookup, facts, links), unmapped, readings });
+  write(values.report, { generatedAt: new Date().toISOString(), tokenUsed: !!token, findings, unknown: unknownChecks(items, lookup, facts, links), unmapped, readings });
 
   for (const f of findings) console.log(`marked  ${f.file}  ${f.check}: ${f.reason}`);
   const options = registry.reduce((n, e) => n + e.options.length, 0);

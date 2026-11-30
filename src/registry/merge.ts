@@ -32,6 +32,11 @@ export interface RegistryEntry {
   options: RegistryOption[];
 }
 
+// An OpenTelemetry repository says its language in its name. What GitHub measures as a repository's
+// main language can be its build scripts: it calls opentelemetry-cpp-contrib a Python repository.
+const OTEL_REPO = /^(?:open-telemetry|opentelemetry-php)\/opentelemetry-(cpp|swift|android|kotlin|php|erlang|java|js|python|ruby|go|rust|dotnet)(?:-|$)/;
+const NAMED: Record<string, string> = { android: 'kotlin' };
+
 const compare = (a: string, b: string) => a.localeCompare(b, 'en', { sensitivity: 'base' });
 /** What an entry sorts under: its name, or its id without type and npm scope marker. */
 const sortKey = (e: RegistryEntry) => e.name ?? nameOf(e.instruments).replace(/^@/, '');
@@ -65,8 +70,13 @@ export function buildRegistry(items: Instrumentation[], lookup: Lookup, cncf: Ma
   for (const e of entries.values()) {
     // An npm package is JavaScript; a path on GitHub could be anything, so GitHub is asked. Not
     // for an application: it is something you run, not something you write code against.
-    const repo = !languageOf(e.instruments) && kindOf(e) === 'library' ? facts.get(repoKey(repoOf(lookup, e.instruments)) ?? '') : undefined;
-    if (repo && repo !== 'unknown' && repo.language) e.language = languageCode(repo.language);
+    if (!languageOf(e.instruments) && kindOf(e) === 'library') {
+      const key = repoKey(repoOf(lookup, e.instruments)) ?? '';
+      const named = OTEL_REPO.exec(key)?.[1];
+      const repo = facts.get(key);
+      if (named) e.language = NAMED[named] ?? named;
+      else if (repo && repo !== 'unknown' && repo.language) e.language = languageCode(repo.language);
+    }
     e.options.sort((a, b) => TIERS.indexOf(a.tier) - TIERS.indexOf(b.tier) || compare(a.package ? nameOf(a.package) : '', b.package ? nameOf(b.package) : ''));
   }
   // Key order is part of the output: what is instrumented first, options last.

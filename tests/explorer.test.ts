@@ -92,3 +92,51 @@ test('java: two artifacts whose modules share a base name still get distinct ids
     rmSync(dir, { recursive: true });
   }
 });
+
+const withJava = (lines: string[], run: (dir: string) => void) => {
+  const dir = mkdtempSync(join(tmpdir(), 'explorer-'));
+  try {
+    cpSync(FIX, dir, { recursive: true });
+    writeFileSync(join(dir, 'java/javaagent/v2.34.0/instrumentation.yaml'), ['libraries:', ...lines].join('\n'));
+    run(dir);
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+};
+
+test('java: a module is listed under every library it names; builds of one library for several Scala versions count once', () => {
+  withJava([
+    '  - { name: apache-httpclient-4.0, source_path: instrumentation/apache-httpclient/apache-httpclient-4.0, javaagent_target_versions: ["io.dropwizard:dropwizard-client:(,3.0.0)", "org.apache.httpcomponents:httpclient:[4.0,)"] }',
+    '  - { name: akka-actor-2.3, source_path: instrumentation/akka/akka-actor-2.3, javaagent_target_versions: ["com.typesafe.akka:akka-actor_2.11:[2.3,)", "com.typesafe.akka:akka-actor_2.12:[2.3,)", "com.typesafe.akka:akka-actor_2.13:[2.3,)"] }',
+  ], (dir) => {
+    const r = readExplorer(dir).filter((x) => x.id.startsWith('javaagent:'));
+    assert.deepEqual(r.map((x) => [x.id, x.instruments]).sort(), [
+      ['javaagent:akka-actor', 'maven:com.typesafe.akka:akka-actor_2.11'],
+      ['javaagent:apache-httpclient-4.0', 'maven:io.dropwizard:dropwizard-client'],
+      ['javaagent:apache-httpclient-4.0', 'maven:org.apache.httpcomponents:httpclient'],
+    ]);
+  });
+});
+
+test('a renamed field in the Explorer data stops the build instead of quietly unlinking everything', () => {
+  // Every Java module has lost the field that says what it instruments.
+  withJava(['  - { name: jedis-4.0, source_path: instrumentation/jedis/jedis-4.0, targets: ["redis.clients:jedis:[4.0,)"] }'], (dir) => {
+    assert.throws(() => readExplorer(dir), /java.*none of the 1 items says what it instruments/s);
+  });
+  // Most modules have lost a field the registry needs to list them at all.
+  withJava([
+    '  - { name: jedis-4.0, source_path: instrumentation/jedis/jedis-4.0, javaagent_target_versions: ["redis.clients:jedis:[4.0,)"] }',
+    '  - { name: a-1.0, path: instrumentation/a }',
+    '  - { name: b-1.0, path: instrumentation/b }',
+  ], (dir) => {
+    assert.throws(() => readExplorer(dir), /java.*2 of 3 items lack a field/s);
+  });
+});
+
+test('one mapping for a module that names several libraries does not list it twice', () => {
+  const twice = [
+    { id: 'javaagent:x' as const, instruments: 'maven:a.b:c' as const, repo: 'https://github.com/o/r' },
+    { id: 'javaagent:x' as const, instruments: 'maven:d.e:f' as const, repo: 'https://github.com/o/r' },
+  ];
+  assert.deepEqual(applyExplorerMap(twice, new Map([['javaagent:x', 'maven:g.h:i']] as const)), [{ ...twice[0], instruments: 'maven:g.h:i' }]);
+});

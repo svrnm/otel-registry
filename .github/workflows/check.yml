@@ -32,7 +32,8 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           BASE_REF: ${{ github.base_ref }}
         run: |
-          git diff --name-only -z --diff-filter=AM "origin/$BASE_REF...HEAD" -- data \
+          # A renamed file is a changed id, so it is checked like a new one.
+          git diff --name-only -z --diff-filter=AMR "origin/$BASE_REF...HEAD" -- data \
             | xargs -0 npm run data -- --baseline "$RUNNER_TEMP/marked.md" --changed
       # Runs even when the step above found a problem: the registry file is written either way.
       - if: ${{ !cancelled() }}

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkLinks, linksToCheck, runChecks, unknownFiles } from '../src/registry/checks.ts';
+import { checkLinks, linksToCheck, runChecks, unknownChecks } from '../src/registry/checks.ts';
 import type { LinkStatus } from '../src/registry/checks.ts';
 import type { Instrumentation } from '../src/registry/resolve.ts';
 import type { Lookup, PackageInfo } from '../src/registry/registries.ts';
@@ -63,14 +63,18 @@ test('Explorer records are not checked', () => {
   assert.deepEqual(runChecks([item({ file: undefined })], none, lookup({ 'npm:x-otel': { exists: false } }), FACTS, noLinks), []);
 });
 
-test('unknownFiles lists records something could not answer for', () => {
+test('unknownChecks says, per record, which checks got no answer this run', () => {
   const a = item();
   const b = item({ id: 'npm:b', file: 'npm/b.yml', repo: 'https://github.com/acme/b' });
   const c = item({ id: 'npm:c', file: 'npm/c.yml', repo: 'https://github.com/acme/c', docs: 'https://d.example/c' });
   const d = item({ id: 'npm:d', file: 'npm/d.yml', repo: 'https://github.com/acme/d' });
   const l = lookup({ 'npm:x-otel': { exists: true }, 'npm:b': 'unknown', 'npm:c': { exists: true }, 'npm:d': { exists: true }, 'npm:x': { exists: true } });
   const f = facts({ 'acme/x-otel': ok(), 'acme/b': ok(), 'acme/c': ok(), 'acme/d': 'unknown' });
-  assert.deepEqual(unknownFiles([a, b, c, d], l, f, noLinks), ['npm/b.yml', 'npm/c.yml', 'npm/d.yml']);
+  assert.deepEqual(unknownChecks([a, b, c, d], l, f, noLinks), {
+    'npm/b.yml': ['package', 'abandoned', 'licence'],
+    'npm/c.yml': ['links'],
+    'npm/d.yml': ['abandoned', 'repo', 'licence'],
+  });
 });
 
 test('linksToCheck lists the docs links of hand-written records, once each', () => {
@@ -94,7 +98,7 @@ test('a repository path that no longer exists is marked', () => {
   const dead = new Map<string, LinkStatus>([[repo, 'dead']]);
   assert.deepEqual(check(byId, l, facts({ 'acme/mono': ok() }), dead), [[byId.file, 'links']]);
   assert.deepEqual(linksToCheck([byId, item({ id: 'npm:y', file: 'npm/y.yml', repo })]), [repo]);
-  assert.deepEqual(unknownFiles([byId], l, facts({ 'acme/mono': ok() }), noLinks), [byId.file]);
+  assert.deepEqual(unknownChecks([byId], l, facts({ 'acme/mono': ok() }), noLinks), { [byId.file]: ['links'] });
 });
 
 test('a stale repository path in registry metadata does not hide a package that exists', () => {

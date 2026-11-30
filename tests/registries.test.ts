@@ -70,7 +70,7 @@ test('lookupAll: found, gone, and no definite answer', async () => {
     if (String(url).includes('flaky')) return new Response('oops', { status: 503 });
     throw new Error('ECONNRESET');
   };
-  const r = await lookupAll(['npm:nestjs-otel', 'npm:gone-package', 'npm:flaky', 'npm:throws', 'npm:nestjs-otel'], fake as typeof fetch);
+  const r = await lookupAll(['npm:nestjs-otel', 'npm:gone-package', 'npm:flaky', 'npm:throws', 'npm:nestjs-otel'], fake as typeof fetch, 0);
   assert.equal((r.get('npm:nestjs-otel') as any).license, 'Apache-2.0');
   assert.deepEqual(r.get('npm:gone-package'), { exists: false });
   assert.equal(r.get('npm:flaky'), 'unknown');
@@ -78,13 +78,13 @@ test('lookupAll: found, gone, and no definite answer', async () => {
   assert.equal(calls.filter((c) => c.includes('nestjs-otel')).length, 1);
 });
 
-test('lookupAll: Go and GitHub ids need no request; the web and agent modules have no answer', async () => {
+test('lookupAll: where there is no registry to ask, nothing can be wrong, and no request is made', async () => {
   const none = async () => { throw new Error('no request expected'); };
   const r = await lookupAll(['go:github.com/XSAM/otelsql', 'go:example.org/x', 'github:nginx/nginx-otel', 'web:claude-code', 'javaagent:jdbc'], none as typeof fetch);
   assert.deepEqual(r.get('go:github.com/XSAM/otelsql'), { exists: true, repo: 'https://github.com/XSAM/otelsql' });
-  assert.equal(r.get('go:example.org/x'), 'unknown');
+  assert.deepEqual(r.get('go:example.org/x'), { exists: true });
   assert.deepEqual(r.get('github:nginx/nginx-otel'), { exists: true, repo: 'https://github.com/nginx/nginx-otel' });
-  assert.deepEqual([r.get('web:claude-code'), r.get('javaagent:jdbc')], ['unknown', 'unknown']);
+  assert.deepEqual([r.get('web:claude-code'), r.get('javaagent:jdbc')], [{ exists: true }, { exists: true }]);
 });
 
 test('lookupAll: nuget follows the last page when it is not inline', async () => {
@@ -100,4 +100,51 @@ test('maven: existence is the artifact metadata file on Maven Central', async ()
   const r = await lookupAll(['maven:co.elastic.clients:elasticsearch-java', 'maven:no.such:thing'], fake as typeof fetch);
   assert.deepEqual(r.get('maven:co.elastic.clients:elasticsearch-java'), { exists: true });
   assert.deepEqual(r.get('maven:no.such:thing'), { exists: false });
+});
+
+test('lookupAll asks again before giving up, and says which lookups got no answer', async () => {
+  const { unanswered } = await import('../src/registry/registries.ts');
+  const tries: Record<string, number> = {};
+  const fake = async (url: string | URL | Request) => {
+    const u = String(url);
+    tries[u] = (tries[u] ?? 0) + 1;
+    if (u.includes('twice-then-fine') && tries[u] < 3) return new Response('busy', { status: 503 });
+    if (u.includes('always-down')) throw new Error('ETIMEDOUT');
+    return new Response(JSON.stringify(fx('npm')));
+  };
+  const r = await lookupAll(['npm:twice-then-fine', 'npm:always-down', 'web:x'], fake as typeof fetch, 0);
+  assert.equal((r.get('npm:twice-then-fine') as any).exists, true);
+  assert.equal(r.get('npm:always-down'), 'unknown');
+  assert.equal(Object.entries(tries).find(([u]) => u.includes('always-down'))![1], 3);
+  assert.deepEqual(unanswered(r), ['npm:always-down']);
+});
+
+test('many packages of one registry reported missing at once is the registry changing, not the packages', async () => {
+  const { tooManyMissing } = await import('../src/registry/registries.ts');
+  const of = (missing: number, present: number, type = 'nuget') =>
+    new Map([...Array.from({ length: missing }, (_, i) => [`${type}:gone${i}`, { exists: false }]), ...Array.from({ length: present }, (_, i) => [`${type}:here${i}`, { exists: true }])]) as any;
+  assert.deepEqual(tooManyMissing(of(2, 25)), []);
+  // Four gone out of five could be a small ecosystem cleaning up; five out of thirty is a pattern.
+  assert.deepEqual(tooManyMissing(of(4, 1)), []);
+  assert.match(tooManyMissing(of(8, 22))[0], /8 of 30 nuget/);
+  assert.deepEqual(tooManyMissing(of(5, 95)), []);
+});
+
+test('only a link that points at a repository is taken as one', () => {
+  assert.equal(toGithub('https://github.com/sponsors/alice'), undefined);
+  assert.equal(toGithub('https://notgithub.com/a/b'), undefined);
+  assert.equal(toGithub('https://www.github.com/a/b'), 'https://github.com/a/b');
+  // PyPI lists any number of links; a funding page is not where the source lives.
+  const funding = parsePackage('pypi', { info: { project_urls: { Homepage: 'https://example.com', Funding: 'https://github.com/sponsors/alice', Chat: 'https://github.com/orgs/acme/discussions' } } });
+  assert.equal(funding.repo, undefined);
+  const home = parsePackage('pypi', { info: { project_urls: { Documentation: 'https://github.com/acme/docs', Homepage: 'https://github.com/acme/lib' } } });
+  assert.equal(home.repo, 'https://github.com/acme/lib');
+});
+
+test('nuget: an unlisted preview on top of a listed release does not make the package withdrawn', () => {
+  const entry = (version: string, over: object = {}) => ({ catalogEntry: { version, listed: true, projectUrl: 'https://github.com/acme/x', licenseExpression: 'MIT', ...over } });
+  const page = (...items: object[]) => ({ items: [{ items }] });
+  assert.equal(parsePackage('nuget', page(entry('1.9.0'), entry('2.0.0-alpha.1', { listed: false }))).deprecated, undefined);
+  assert.equal(parsePackage('nuget', page(entry('1.9.0', { deprecation: { reasons: ['Legacy'] } }), entry('2.0.0-alpha.1', { listed: false }))).deprecated, true);
+  assert.equal(parsePackage('nuget', page(entry('1.0.0', { listed: false }), entry('1.1.0', { listed: false }))).deprecated, true);
 });

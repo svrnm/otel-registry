@@ -59,3 +59,13 @@ test('a language can be what a record instruments, but is never a record itself'
   assert.equal(parseRecord('github/jjatria/perl-opentelemetry.yml', 'instruments: language:perl\n').instruments, 'language:perl');
   assert.throws(() => parseRecord('language/perl.yml', ''), /language\/perl\.yml.*implementation/s);
 });
+
+test('two files that spell the same id are an error', async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const dir = mkdtempSync(`${tmpdir()}/records-`);
+  mkdirSync(`${dir}/npm`);
+  writeFileSync(`${dir}/npm/x.yml`, 'instruments: npm:a\n');
+  writeFileSync(`${dir}/npm/x.yaml`, 'instruments: npm:b\n');
+  assert.throws(() => loadRecords(dir), /npm:x.*npm\/x\.yaml.*npm\/x\.yml|npm:x.*npm\/x\.yml.*npm\/x\.yaml/s);
+});

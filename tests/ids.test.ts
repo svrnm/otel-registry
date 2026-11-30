@@ -72,3 +72,10 @@ test('a language is an id too, for what implements OpenTelemetry in it', async (
   // What GitHub calls a repository's main language, as the registry's own code for it.
   assert.deepEqual(['C++', 'C', 'C#', 'TypeScript', 'Elixir', 'Kotlin', 'MATLAB', 'Jupyter Notebook'].map(languageCode), ['cpp', 'cpp', 'dotnet', 'js', 'erlang', 'kotlin', 'matlab', 'jupyter-notebook']);
 });
+
+test('a Maven id needs a group and an artifact', () => {
+  assert.equal(parseId('maven:foo'), undefined);
+  assert.equal(parseId('maven:io.grpc:'), undefined);
+  assert.equal(idFromPath('maven/foo.yml'), undefined);
+  assert.equal(idFromPath('maven/io.grpc/grpc-core.yml'), 'maven:io.grpc:grpc-core');
+});

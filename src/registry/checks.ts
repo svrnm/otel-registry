@@ -73,15 +73,23 @@ export function runChecks(items: Instrumentation[], explorerIds: Set<Id>, lookup
   return findings;
 }
 
-/** Files for which a registry, GitHub or a link gave no definite answer this run. */
-export function unknownFiles(items: Instrumentation[], lookup: Lookup, facts: Facts, links: Map<string, LinkStatus>): string[] {
+/**
+ * Per file, the checks that got no answer this run: from a registry, from GitHub or from a link.
+ * A mark is carried over only while its own check is in this list, so that it clears as soon as
+ * that check can be answered, whatever else about the record cannot be.
+ */
+export function unknownChecks(items: Instrumentation[], lookup: Lookup, facts: Facts, links: Map<string, LinkStatus>): Record<string, Check[]> {
   const definite = (url: string) => links.get(url) === 'ok' || links.get(url) === 'dead';
-  return written(items)
-    .filter((i) => {
-      const key = repoKey(i.repo);
-      const fact = key ? facts.get(key) : undefined;
-      return lookup.get(i.id) === 'unknown' || (!!key && (!fact || fact === 'unknown')) || (!!i.docs && !definite(i.docs)) || (!!pathToCheck(i) && !definite(i.repo!));
-    })
-    .map((i) => i.file)
-    .sort();
+  const out: Record<string, Check[]> = {};
+  for (const i of written(items)) {
+    const key = repoKey(i.repo);
+    const fact = key ? facts.get(key) : undefined;
+    const noPackage = lookup.get(i.id) === 'unknown';
+    const noRepo = !!key && (!fact || fact === 'unknown');
+    const noTarget = !i.self && lookup.get(i.instruments) === 'unknown';
+    const noLink = (!!i.docs && !definite(i.docs)) || (!!pathToCheck(i) && !definite(i.repo!));
+    const checks: (Check | false)[] = [noPackage && 'package', (noPackage || noRepo) && 'abandoned', noRepo && 'repo', (noPackage || noRepo) && 'licence', noTarget && 'instruments', noLink && 'links'];
+    if (checks.some(Boolean)) out[i.file] = checks.filter((c): c is Check => !!c);
+  }
+  return out;
 }

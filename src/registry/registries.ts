@@ -11,17 +11,23 @@ export interface PackageInfo {
   deprecated?: boolean;
   declares?: Id[];
 }
-/** 'unknown' means the registry gave no definite answer, or the type has no registry to ask. */
+/** 'unknown' means the registry gave no answer. A build does not go on with one: see unanswered(). */
 export type Lookup = Map<Id, PackageInfo | 'unknown'>;
 
 /** One https link for the ways registries spell a GitHub repository; undefined for anything else. */
 export function toGithub(url: string | undefined | null): string | undefined {
   if (!url) return undefined;
-  const m = /github\.com[/:]([^/\s]+)\/([^/\s#?]+?)(?:\.git)?(\/[^\s#?]*)?(?:[#?].*)?$/i.exec(url.trim()) ?? /^github:([^/\s]+)\/([^/\s#?]+?)(?:\.git)?()$/i.exec(url.trim());
-  if (!m) return undefined;
+  const m = /(?:^|[/@.])github\.com[/:]([^/\s]+)\/([^/\s#?]+?)(?:\.git)?(\/[^\s#?]*)?(?:[#?].*)?$/i.exec(url.trim()) ?? /^github:([^/\s]+)\/([^/\s#?]+?)(?:\.git)?()$/i.exec(url.trim());
+  // github.com/sponsors/alice and the like are pages of GitHub itself, not somebody's repository.
+  if (!m || NOT_OWNERS.includes(m[1].toLowerCase())) return undefined;
   const rest = (m[3] ?? '').replace(/\/+$/, '');
   return `https://github.com/${m[1]}/${m[2]}${rest}`;
 }
+
+const NOT_OWNERS = ['sponsors', 'orgs', 'users', 'apps', 'marketplace', 'topics', 'features', 'about', 'settings'];
+// Among the links a registry lists, the ones that say where the source is, then the project's home.
+const repoAmong = (links: [string, string][]) =>
+  [/source|repo|code|github/i, /home|project/i].flatMap((wanted) => links.filter(([k]) => wanted.test(k))).map(([, v]) => toGithub(v)).find(Boolean);
 
 const first = <T>(xs: T[] | undefined | null): T | undefined => (Array.isArray(xs) ? xs[0] : undefined);
 const pypiName = (requirement: string) => requirement.split(/[\s<>=!~;\[(]/)[0].toLowerCase().replace(/[._-]+/g, '-');
@@ -35,16 +41,14 @@ const PARSERS: Record<string, (j: any) => PackageInfo> = {
   },
   pypi: (j) => {
     const i = j.info ?? {};
-    const urls = Object.entries((i.project_urls ?? {}) as Record<string, string>);
-    const preferred = urls.filter(([k]) => /source|repo|code|github/i.test(k)).concat(urls).map(([, v]) => toGithub(v)).find(Boolean);
+    const preferred = repoAmong(Object.entries((i.project_urls ?? {}) as Record<string, string>));
     const license = i.license_expression || (typeof i.license === 'string' && i.license.length < 40 ? i.license : undefined);
     const declares = ((i.requires_dist ?? []) as string[]).filter((r) => /extra\s*==\s*['"]instruments['"]/.test(r)).map((r) => `pypi:${pypiName(r)}` as Id);
     return { exists: true, repo: preferred ?? toGithub(i.home_page), license: license || undefined, deprecated: i.yanked === true, declares: [...new Set(declares)] };
   },
   gem: (j) => ({ exists: true, repo: toGithub(j.source_code_uri) ?? toGithub(j.homepage_uri), license: first<string>(j.licenses) }),
   hex: (j) => {
-    const links = Object.entries((j.meta?.links ?? {}) as Record<string, string>);
-    const repo = links.filter(([k]) => /github|source|repo/i.test(k)).concat(links).map(([, v]) => toGithub(v)).find(Boolean);
+    const repo = repoAmong(Object.entries((j.meta?.links ?? {}) as Record<string, string>));
     return { exists: true, repo, license: first<string>(j.meta?.licenses), deprecated: !!j.retirements && Object.keys(j.retirements).length > 0 && !j.latest_stable_version };
   },
   crates: (j) => ({ exists: true, repo: toGithub(j.crate?.repository), license: first<any>(j.versions)?.license }),
@@ -53,9 +57,12 @@ const PARSERS: Record<string, (j: any) => PackageInfo> = {
     return { exists: true, repo: toGithub(p.source?.url), license: first<string>(p.license), deprecated: !!p.abandoned };
   },
   nuget: (j) => {
-    const page = j.items?.[j.items.length - 1];
-    const e = page?.items?.[page.items.length - 1]?.catalogEntry ?? {};
-    return { exists: true, repo: toGithub(e.projectUrl), license: e.licenseExpression || undefined, deprecated: !!e.deprecation || e.listed === false };
+    // The newest version that is listed speaks for the package: an unlisted preview on top of
+    // it says nothing. With no listed version left on the newest page, the package is withdrawn.
+    const all: any[] = (j.items?.[j.items.length - 1]?.items ?? []).map((i: any) => i.catalogEntry ?? {});
+    const e = all.findLast((v) => v.listed !== false);
+    const any = e ?? all.at(-1) ?? {};
+    return { exists: true, repo: toGithub(any.projectUrl), license: any.licenseExpression || undefined, deprecated: !e || !!e.deprecation };
   },
 };
 
@@ -79,40 +86,66 @@ export const endpoint = (id: Id): string | undefined => ENDPOINTS[typeOf(id)]?.(
 
 const CONCURRENCY = 8;
 const TIMEOUT_MS = 20_000;
+const TRIES = 3;
 
-async function ask(id: Id, fetchImpl: typeof fetch): Promise<PackageInfo | 'unknown'> {
+async function ask(id: Id, fetchImpl: typeof fetch, retryMs: number): Promise<PackageInfo | 'unknown'> {
   const url = endpoint(id);
-  if (!url) {
-    const repo = repoFromId(id);
-    return repo ? { exists: true, repo } : 'unknown';
-  }
+  // No registry to ask (Go, GitHub, a closed product, an agent module, a language): nothing
+  // can be wrong, and where the id gives the repository away, that is all there is to know.
+  if (!url) return clean({ exists: true, repo: repoFromId(id) });
   const get = (u: string) => fetchImpl(u, { signal: AbortSignal.timeout(TIMEOUT_MS), headers: { 'user-agent': 'otel-registry', accept: 'application/json' } });
-  try {
-    const res = await get(url);
-    if (res.status === 404) return { exists: false };
-    if (!res.ok) return 'unknown';
-    if (typeOf(id) === 'maven') return { exists: true };
-    let json = await res.json();
-    // NuGet lists versions in pages and inlines only some of them.
-    const last = typeOf(id) === 'nuget' ? json.items?.[json.items.length - 1] : undefined;
-    if (last && !last.items && last['@id']) {
-      const page = await get(last['@id']);
-      if (!page.ok) return 'unknown';
-      json = { items: [await page.json()] };
+  const once = async (): Promise<PackageInfo | 'unknown'> => {
+    try {
+      const res = await get(url);
+      if (res.status === 404) return { exists: false };
+      if (!res.ok) return 'unknown';
+      if (typeOf(id) === 'maven') return { exists: true };
+      let json = await res.json();
+      // NuGet lists versions in pages and inlines only some of them.
+      const last = typeOf(id) === 'nuget' ? json.items?.[json.items.length - 1] : undefined;
+      if (last && !last.items && last['@id']) {
+        const page = await get(last['@id']);
+        if (!page.ok) return 'unknown';
+        json = { items: [await page.json()] };
+      }
+      return parsePackage(typeOf(id), json);
+    } catch {
+      return 'unknown';
     }
-    return parsePackage(typeOf(id), json);
-  } catch {
-    return 'unknown';
+  };
+  // A busy registry or a dropped connection gets another try before the lookup counts as unanswered.
+  for (let attempt = 1; ; attempt++) {
+    const answer = await once();
+    if (answer !== 'unknown' || attempt === TRIES) return answer;
+    await new Promise((r) => setTimeout(r, retryMs * attempt));
   }
 }
 
-/** Asks each id's registry once. A failure to get an answer is 'unknown', never "gone". */
-export async function lookupAll(ids: Id[], fetchImpl: typeof fetch = fetch): Promise<Lookup> {
+export async function lookupAll(ids: Id[], fetchImpl: typeof fetch = fetch, retryMs = 800): Promise<Lookup> {
   const result: Lookup = new Map();
   const queue = [...new Set(ids)];
   const worker = async () => {
-    for (let id = queue.shift(); id !== undefined; id = queue.shift()) result.set(id, await ask(id, fetchImpl));
+    for (let id = queue.shift(); id !== undefined; id = queue.shift()) result.set(id, await ask(id, fetchImpl, retryMs));
   };
   await Promise.all(Array.from({ length: CONCURRENCY }, worker));
   return result;
+}
+
+/** The lookups that got no answer even after retrying. Nothing may be published from a guess about them. */
+export const unanswered = (lookup: Lookup): Id[] => [...lookup].filter(([, v]) => v === 'unknown').map(([id]) => id).sort();
+
+/**
+ * A registry that reports many of its packages missing in one run has more likely moved its
+ * API than lost them. Per registry: at least five missing, and more than a fifth of what was asked.
+ */
+export function tooManyMissing(lookup: Lookup): string[] {
+  const asked: Record<string, number> = {};
+  const missing: Record<string, number> = {};
+  for (const [id, v] of lookup) {
+    asked[typeOf(id)] = (asked[typeOf(id)] ?? 0) + 1;
+    if (v !== 'unknown' && !v.exists) missing[typeOf(id)] = (missing[typeOf(id)] ?? 0) + 1;
+  }
+  return Object.keys(missing)
+    .filter((t) => missing[t] >= 5 && missing[t] * 5 > asked[t])
+    .map((t) => `${missing[t]} of ${asked[t]} ${t} packages are reported missing at once`);
 }

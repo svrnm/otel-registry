@@ -91,3 +91,13 @@ test('an implementation for a language is listed under that language', () => {
     { instruments: 'language:perl', options: [{ package: 'github:jjatria/perl-opentelemetry', tier: 'third-party', repo: 'https://github.com/jjatria/perl-opentelemetry' }] },
   ]);
 });
+
+test('an OpenTelemetry repository says its language in its name, which beats what GitHub measures', () => {
+  // GitHub calls opentelemetry-cpp-contrib a Python repository; its name says C++.
+  const module = item('github:open-telemetry/opentelemetry-cpp-contrib/instrumentation/otel-webserver-module', {
+    instruments: 'github:open-telemetry/opentelemetry-cpp-contrib/instrumentation/otel-webserver-module', self: true, how: 'itself', tier: 'otel', file: undefined,
+  });
+  const android = item('github:open-telemetry/opentelemetry-android/instrumentation/anr', { instruments: 'github:open-telemetry/opentelemetry-android/instrumentation/anr', self: true, how: 'itself', tier: 'otel', file: undefined });
+  const facts = new Map([['open-telemetry/opentelemetry-cpp-contrib', { exists: true, archived: false, owner: 'open-telemetry', language: 'Python' }]]);
+  assert.deepEqual(buildRegistry([module, android], noLookup, noCncf, [], facts).map((e) => e.language), ['kotlin', 'cpp']);
+});

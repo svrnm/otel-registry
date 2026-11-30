@@ -38,7 +38,10 @@ export function parseId(s: string): { type: string; name: string } | undefined {
   const i = s.indexOf(':');
   if (i < 1 || i === s.length - 1) return undefined;
   const type = s.slice(0, i);
-  return TYPES[type] ? { type, name: s.slice(i + 1) } : undefined;
+  const name = s.slice(i + 1);
+  // A Maven artifact is only found under its group.
+  if (type === 'maven' && !/^[^:]+:[^:]+$/.test(name)) return undefined;
+  return TYPES[type] ? { type, name } : undefined;
 }
 
 export const typeOf = (id: Id): string => id.slice(0, id.indexOf(':'));
@@ -56,7 +59,7 @@ export function idFromPath(file: string): Id | undefined {
   const m = /^([a-z]+)\/(.+)\.ya?ml$/.exec(file);
   if (!m || !TYPES[m[1]]) return undefined;
   const name = m[1] === 'maven' ? m[2].replace('/', ':') : m[2];
-  return `${m[1]}:${name}`;
+  return parseId(`${m[1]}:${name}`) ? `${m[1]}:${name}` : undefined;
 }
 
 export function pathFromId(id: Id): string {
