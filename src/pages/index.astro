@@ -10,6 +10,8 @@ import '../styles/registry.css';
 
 const entries: RegistryEntry[] = JSON.parse(readFileSync('public/registry.json', 'utf8'));
 const REPO = 'https://github.com/svrnm/otel-registry';
+// Where the site is served from: "/" or a sub-path, always ending in a slash.
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 
 const count = (keysOf: (e: RegistryEntry) => (string | undefined)[]) => {
   const n: Record<string, number> = {};
@@ -122,7 +124,7 @@ const TIER_MEANS: Record<string, string> = {
             <button type="button" class="linklike" id="reset" hidden>Clear search and filters</button>
           </div>
           <div class="table" id="results-table">
-            <table id="registry-list" data-source="/registry.json">
+            <table id="registry-list" data-source={`${base}registry.json`}>
               <caption class="visually-hidden">Libraries and applications, and what gives you OpenTelemetry telemetry from each</caption>
               <thead>
                 <tr>
@@ -155,7 +157,7 @@ const TIER_MEANS: Record<string, string> = {
           whose repository is archived, is hidden, and removed after 30 days. See the <a href={`${REPO}#readme`}>README</a> for the
           format.
         </p>
-        <p>For scripts and AI assistants, the whole registry is one file: <a href="/registry.json"><code>registry.json</code></a>.</p>
+        <p>For scripts and AI assistants, the whole registry is one file: <a href={`${base}registry.json`}><code>registry.json</code></a>.</p>
       </section>
     </main>
 
