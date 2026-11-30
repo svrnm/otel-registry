@@ -4,8 +4,7 @@
 import { readFileSync } from 'node:fs';
 import Entry from '../components/Entry.astro';
 import type { RegistryEntry } from '../registry/merge.ts';
-import { languageOf } from '../registry/ids.ts';
-import { kindOf, languageName, TIER_NAMES } from '../registry/display.ts';
+import { kindOf, languageFor, languageName, TIER_NAMES } from '../registry/display.ts';
 import '../styles/registry.css';
 
 const entries: RegistryEntry[] = JSON.parse(readFileSync('public/registry.json', 'utf8'));
@@ -18,11 +17,15 @@ const count = (keysOf: (e: RegistryEntry) => (string | undefined)[]) => {
   for (const e of entries) for (const k of new Set(keysOf(e))) if (k) n[k] = (n[k] ?? 0) + 1;
   return n;
 };
-const perLanguage = count((e) => [languageOf(e.instruments)]);
+const perLanguage = count((e) => [languageFor(e)]);
 const perTier = count((e) => e.options.map((o) => o.tier));
 const perKind = count((e) => [kindOf(e)]);
 
-const languages = Object.keys(perLanguage).sort((a, b) => perLanguage[b] - perLanguage[a]);
+// Languages with documentation on opentelemetry.io come first; the rest have no official implementation.
+const DOCUMENTED = ['cpp', 'dotnet', 'erlang', 'go', 'java', 'js', 'kotlin', 'php', 'python', 'ruby', 'rust', 'swift'];
+const byCount = (a: string, b: string) => perLanguage[b] - perLanguage[a] || a.localeCompare(b);
+const languages = Object.keys(perLanguage).filter((l) => DOCUMENTED.includes(l)).sort(byCount);
+const otherLanguages = Object.keys(perLanguage).filter((l) => !DOCUMENTED.includes(l)).sort(byCount);
 
 const TIER_MEANS: Record<string, string> = {
   native: 'it emits telemetry itself, with nothing to install.',
@@ -92,6 +95,10 @@ const TIER_MEANS: Record<string, string> = {
               {languages.map((l) => (
                 <li><button type="button" data-value={l} aria-pressed="false">{languageName(l)} <span class="n">{perLanguage[l]}</span></button></li>
               ))}
+              {otherLanguages.length > 0 && <li class="facet__sub">Without an official implementation</li>}
+              {otherLanguages.map((l) => (
+                <li><button type="button" data-value={l} aria-pressed="false">{languageName(l)} <span class="n">{perLanguage[l]}</span></button></li>
+              ))}
             </ul>
           </section>
           <section class="facet">
@@ -114,6 +121,7 @@ const TIER_MEANS: Record<string, string> = {
               <li><button type="button" data-value="all" aria-pressed="true">All <span class="n">{entries.length}</span></button></li>
               <li><button type="button" data-value="library" aria-pressed="false">Libraries <span class="n">{perKind.library ?? 0}</span></button></li>
               <li><button type="button" data-value="application" aria-pressed="false">Applications <span class="n">{perKind.application ?? 0}</span></button></li>
+              <li><button type="button" data-value="language" aria-pressed="false">Languages <span class="n">{perKind.language ?? 0}</span></button></li>
             </ul>
           </section>
         </aside>
@@ -128,7 +136,7 @@ const TIER_MEANS: Record<string, string> = {
               <caption class="visually-hidden">Libraries and applications, and what gives you OpenTelemetry telemetry from each</caption>
               <thead>
                 <tr>
-                  <th scope="col">Library or application</th>
+                  <th scope="col">Library, application or language</th>
                   <th scope="col">Get telemetry with</th>
                   <th scope="col">Support</th>
                 </tr>

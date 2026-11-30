@@ -128,3 +128,9 @@ test('parseLandscape reads project level by repo and org, skipping archived', ()
   assert.equal(m.has('gone/gone'), false);
   assert.equal(m.has('vendor/thing'), false);
 });
+
+test('toFacts keeps the main language GitHub reports for a repository', () => {
+  const f = toFacts(['dotnet/aspnetcore', 'a/b'], { r0: found({ primaryLanguage: { name: 'C#' } }), r1: found({ nameWithOwner: 'a/b', primaryLanguage: null }) }, []);
+  assert.equal((f.get('dotnet/aspnetcore') as { language?: string }).language, 'C#');
+  assert.equal('language' in (f.get('a/b') as object), false);
+});

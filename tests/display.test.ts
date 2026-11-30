@@ -195,3 +195,24 @@ test('a filter can hold several values, and an entry has to match any one of the
   assert.equal(toggle('python', 'python'), undefined);
   assert.equal(toggle('java,python', 'all'), undefined);
 });
+
+test('a language with an unofficial implementation is its own kind of entry', async () => {
+  const { languageFor, languageName } = await import('../src/registry/display.ts');
+  const perl = { instruments: 'language:perl' as const, options: [{ package: 'github:jjatria/perl-opentelemetry' as const, tier: 'third-party' as const }] };
+  assert.equal(kindOf(perl), 'language');
+  assert.equal(heading(perl), 'Perl');
+  assert.equal(typeLabel(perl.instruments), 'Language');
+  assert.deepEqual(['ocaml', 'matlab', 'cpp', 'lua'].map(languageName), ['OCaml', 'MATLAB', 'C++', 'Lua']);
+  // The language of an entry: what the build read for it, else what its package registry implies.
+  assert.deepEqual([languageFor(perl), languageFor(lib), languageFor({ instruments: 'github:a/b', language: 'swift' }), languageFor(app)], ['perl', 'js', 'swift', undefined]);
+});
+
+test('a language that is only in the data can still be typed and picked as a filter', async () => {
+  const { parseQuery, pieces } = await import('../src/scripts/search.ts');
+  assert.deepEqual(parseQuery('language:perl'), {});
+  const also = { language: ['perl', 'lua'] };
+  assert.deepEqual(parseQuery('language:perl,lu kind:languages', also), { language: 'perl,lua', kind: 'language' });
+  assert.deepEqual(pieces('language:perl', also).map((p) => p.filters), [true]);
+  // The documented languages that have no package registry of their own are always known.
+  assert.deepEqual(parseQuery('language:c++,swift,android'), { language: 'cpp,swift,kotlin' });
+});

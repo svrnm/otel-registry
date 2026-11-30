@@ -9,6 +9,8 @@ export interface RepoFacts {
   owner: string;
   description?: string;
   movedTo?: string;
+  /** The main language, as GitHub names it. */
+  language?: string;
 }
 /** Keyed by repoKey(). 'unknown' means GitHub gave no definite answer, so nothing may be concluded. */
 export type Facts = Map<string, RepoFacts | 'unknown'>;
@@ -39,6 +41,7 @@ export function toFacts(keys: string[], data: Record<string, any>, errors: { pat
         owner: repo.owner?.login ?? key.split('/')[0],
         ...(repo.description ? { description: repo.description } : {}),
         ...(repo.nameWithOwner && repo.nameWithOwner.toLowerCase() !== key ? { movedTo: repo.nameWithOwner } : {}),
+        ...(repo.primaryLanguage?.name ? { language: repo.primaryLanguage.name } : {}),
       });
     } else if (errors.some((e) => e.path?.[0] === alias && e.type === 'NOT_FOUND')) {
       facts.set(key, { exists: false, archived: false, owner: key.split('/')[0] });
@@ -60,7 +63,7 @@ export async function fetchFacts(keys: string[], token?: string, fetchImpl: type
     const query = `query{${chunk
       .map((k, j) => {
         const [owner, name] = k.split('/');
-        return `r${j}:repository(owner:${JSON.stringify(owner)},name:${JSON.stringify(name)}){nameWithOwner isArchived description licenseInfo{spdxId} owner{login}}`;
+        return `r${j}:repository(owner:${JSON.stringify(owner)},name:${JSON.stringify(name)}){nameWithOwner isArchived description licenseInfo{spdxId} owner{login} primaryLanguage{name}}`;
       })
       .join(' ')}}`;
     const res = await fetchImpl('https://api.github.com/graphql', {

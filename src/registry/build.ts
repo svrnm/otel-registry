@@ -14,13 +14,14 @@ import { loadRecords } from './records.ts';
 import { applyExplorerMap, fetchExplorer, readExplorer, readExplorerMap } from './explorer.ts';
 import { lookupAll } from './registries.ts';
 import type { Lookup } from './registries.ts';
-import { instrumentedIds, resolve } from './resolve.ts';
+import { instrumentedIds, repoOf, resolve } from './resolve.ts';
 import { fetchFacts, fetchLandscape, repoKey } from './facts.ts';
 import type { CncfLevel } from './facts.ts';
 import { checkLinks, linksToCheck, runChecks, unknownFiles } from './checks.ts';
 import type { LinkStatus } from './checks.ts';
 import { buildRegistry } from './merge.ts';
 import { parseIssue } from './lifecycle.ts';
+import { languageOf } from './ids.ts';
 import type { Id } from './ids.ts';
 
 const { values, positionals } = parseArgs({
@@ -53,14 +54,19 @@ try {
   const lookup: Lookup = await ask(files.map((f) => f.id));
   for (const [id, info] of await ask(instrumentedIds(files, [], lookup).filter((id) => !lookup.has(id)))) lookup.set(id, info);
 
-  const repos = resolve(files, explorer, lookup, new Map()).map((i) => repoKey(i.repo)).filter((k): k is string => !!k);
+  // GitHub is asked about every record's repository, and about what a record instruments
+  // where that is in no package registry: its language is read from there.
+  const repos = resolve(files, explorer, lookup, new Map())
+    .flatMap((i) => [i.repo, languageOf(i.instruments) ? undefined : repoOf(lookup, i.instruments)])
+    .map(repoKey)
+    .filter((k): k is string => !!k);
   const facts = await fetchFacts([...new Set(repos)], token);
   const items = resolve(files, explorer, lookup, facts);
   const cncf = offline ? new Map<string, CncfLevel>() : await fetchLandscape();
   const links = offline ? new Map<string, LinkStatus>() : await checkLinks(linksToCheck(items));
 
   const findings = runChecks(items, new Set(explorer.map((e) => e.id)), lookup, facts, links);
-  const registry = buildRegistry(items, lookup, cncf, findings);
+  const registry = buildRegistry(items, lookup, cncf, findings, facts);
   // Explorer items that do not say what they instrument; each shows as its own entry until mapped in data/explorer.yml.
   const unmapped = explorer.filter((e) => !e.instruments).map((e) => e.id);
   // How each hand-written record was read, so a wrong reading is visible in a pull request.

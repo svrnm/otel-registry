@@ -1,0 +1,3 @@
+instruments: language:ocaml
+# The repository has no licence file; its opam files declare this.
+license: MIT

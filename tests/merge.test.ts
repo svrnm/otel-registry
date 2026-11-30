@@ -68,3 +68,26 @@ test('entries sort by the name of what is instrumented, ignoring case, type and 
   const r = buildRegistry([item('npm:a', { instruments: 'pypi:zope' }), item('npm:b', { instruments: 'npm:@nestjs/core' }), item('npm:c', { instruments: 'gem:Rails' }), item('npm:d', { instruments: 'web:x', name: 'Apple' })], noLookup, noCncf, []);
   assert.deepEqual(r.map((e) => e.instruments), ['web:x', 'npm:@nestjs/core', 'gem:Rails', 'pypi:zope']);
 });
+
+test('an entry that is in no package registry takes its language from its repository on GitHub', () => {
+  const facts = new Map([
+    ['mojolicious/mojo', { exists: true, archived: false, owner: 'mojolicious', language: 'Perl' }],
+    ['kubernetes/kubernetes', { exists: true, archived: false, owner: 'kubernetes', language: 'Go' }],
+    ['nestjs/nest', { exists: true, archived: false, owner: 'nestjs', language: 'TypeScript' }],
+  ]);
+  const plugin = item('github:jjatria/mojolicious-plugin-opentelemetry', { instruments: 'github:mojolicious/mojo' });
+  // An application is something you run, not something you write code against: its language is not asked.
+  const k8s = item('github:kubernetes/kubernetes', { instruments: 'github:kubernetes/kubernetes', self: true, how: 'itself', tier: 'native' });
+  // Where the package registry already implies the language, that stands.
+  const nest = item('npm:nestjs-otel');
+  const l = lookup({ 'npm:@nestjs/core': { exists: true, repo: 'https://github.com/nestjs/nest' } });
+  const by = Object.fromEntries(buildRegistry([plugin, k8s, nest], l, noCncf, [], facts).map((e) => [e.instruments, e.language]));
+  assert.deepEqual(by, { 'github:mojolicious/mojo': 'perl', 'github:kubernetes/kubernetes': undefined, 'npm:@nestjs/core': undefined });
+});
+
+test('an implementation for a language is listed under that language', () => {
+  const perl = item('github:jjatria/perl-opentelemetry', { instruments: 'language:perl', repo: 'https://github.com/jjatria/perl-opentelemetry' });
+  assert.deepEqual(buildRegistry([perl], noLookup, noCncf, []), [
+    { instruments: 'language:perl', options: [{ package: 'github:jjatria/perl-opentelemetry', tier: 'third-party', repo: 'https://github.com/jjatria/perl-opentelemetry' }] },
+  ]);
+});

@@ -57,6 +57,7 @@ export function parseRecord(file: string, text: string): FileRecord {
 
   const r = parsed.data!;
   const problems: string[] = [];
+  if (typeOf(id!) === 'language') problems.push('a language is what an implementation instruments: name the file after the implementation and write "instruments: ' + id + '"');
   if (r.instruments === id) problems.push('instruments: leave it out when the package instruments itself');
   if (typeOf(id!) === 'web') {
     if (!r.name) problems.push('name: required for a closed product');

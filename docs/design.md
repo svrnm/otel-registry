@@ -55,9 +55,8 @@ review it. If it works, it moves to `registry.opentelemetry.io`.
   work.
 - Creating a repo in the `open-telemetry` org, governance, and the
   `registry.opentelemetry.io` domain.
-- Entries for unofficial language implementations (Perl, Haskell and others).
-  Whether and where these are listed is an open question; they are left out of
-  the prototype.
+- Official language implementations (API and SDK packages). Unofficial ones are
+  listed: see "Languages" under the data model.
 
 ## Anti-goals
 
@@ -157,9 +156,26 @@ artifact, since Maven Central gives no repository; those few carry a written
 | The package exists; its repository, licence, deprecation | The registry of its type |
 | What a Python package instruments | PyPI |
 | Archived or missing repository; licence where the registry has none | GitHub |
+| The language, where the id is in no package registry | GitHub: the main language of the repository of what is instrumented. Not asked for applications |
 | CNCF project and its level | The CNCF landscape, by the repository of what is instrumented |
 
 Existence is a metadata request to the registry, never an install.
+
+### Languages
+
+An npm package is JavaScript, so most entries get their language from their id.
+An entry that is a path on GitHub does not: C++ and Swift libraries, Android
+modules, and anything in Perl or Lua. For those, the build reads the
+repository's main language from GitHub and maps it to the registry's codes
+(C and C++ are both `cpp`). An application has no language here: it is
+something you run, not something you write code against.
+
+An implementation of OpenTelemetry for a language the project does not cover
+is a record whose `instruments` is that language: `language:perl`. The entry is
+then the language, and the implementations are the ways to get telemetry from
+it. opentelemetry.io's "Other languages" page sends readers to the registry
+for exactly these. Official implementations stay out, as core packages do.
+The page lists documented languages first and the others beneath.
 
 ### Explorer items
 
@@ -360,8 +376,8 @@ Manual pass after the script:
 
 These do not block the prototype.
 
-1. Where unofficial language implementations (Perl, Haskell and others) are
-   listed, if anywhere.
+1. Settled: unofficial language implementations are entries of their own kind,
+   see "Languages" under the data model.
 2. Licence of the repo and its data. Proposed: Apache-2.0 for code and
    CC-BY-4.0 for data, as in opentelemetry.io.
 3. What opentelemetry.io does with `/ecosystem/registry/` and the docs pages

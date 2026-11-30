@@ -62,3 +62,13 @@ test('a repository follows from the id for GitHub and for Go modules', () => {
   assert.equal(repoFromId('go:example.org/unknown/module'), undefined);
   assert.equal(repoFromId('npm:express'), undefined);
 });
+
+test('a language is an id too, for what implements OpenTelemetry in it', async () => {
+  const { languageCode } = await import('../src/registry/ids.ts');
+  assert.deepEqual(parseId('language:perl'), { type: 'language', name: 'perl' });
+  assert.equal(languageOf('language:perl'), 'perl');
+  assert.equal(pageOf('language:perl'), undefined);
+  assert.equal(repoFromId('language:perl'), undefined);
+  // What GitHub calls a repository's main language, as the registry's own code for it.
+  assert.deepEqual(['C++', 'C', 'C#', 'TypeScript', 'Elixir', 'Kotlin', 'MATLAB', 'Jupyter Notebook'].map(languageCode), ['cpp', 'cpp', 'dotnet', 'js', 'erlang', 'kotlin', 'matlab', 'jupyter-notebook']);
+});

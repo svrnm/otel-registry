@@ -79,6 +79,21 @@ docs: https://code.claude.com/docs/en/monitoring-usage
 | `packagist` | Packagist | `data/packagist/open-telemetry/opentelemetry-auto-laravel.yml` |
 | `github` | GitHub, for things in no registry | `data/github/kubernetes/kubernetes.yml` |
 | `web` | Nowhere: a closed product | `data/web/claude-code.yml` |
+| `language` | A programming language. Only ever what a record instruments | none: see below |
+
+### Languages without an official implementation
+
+An implementation of OpenTelemetry for a language the project does not cover,
+such as Perl or OCaml, is a record like any other. What it instruments is the
+language:
+
+```yaml
+# data/github/jjatria/perl-opentelemetry.yml
+instruments: language:perl
+```
+
+Official implementations are not listed; they are in the
+[documentation](https://opentelemetry.io/docs/languages/).
 
 ### Fields
 
@@ -91,7 +106,8 @@ docs: https://code.claude.com/docs/en/monitoring-usage
 
 Nothing else is written. When the site is built, the package registry says
 where the code lives, its licence and whether it has been withdrawn; GitHub
-says whether the repository is archived; the CNCF landscape gives the CNCF
+says whether the repository is archived, and what language it is written in
+where the id is in no package registry; the CNCF landscape gives the CNCF
 status. There are no titles or descriptions.
 
 ### Tiers are inferred

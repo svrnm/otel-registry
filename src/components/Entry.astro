@@ -3,8 +3,8 @@
 // telemetry from it, best first. An entry is its own <tbody>, so the search can hide or move it
 // as a unit. Names, labels and links are derived from the ids; the data does not repeat them.
 import type { RegistryEntry } from '../registry/merge.ts';
-import { languageOf, pageOf } from '../registry/ids.ts';
-import { heading, kindOf, rowOf, TIER_NAMES, typeLabel } from '../registry/display.ts';
+import { pageOf } from '../registry/ids.ts';
+import { heading, kindOf, languageFor, rowOf, TIER_NAMES, typeLabel } from '../registry/display.ts';
 
 interface Props {
   entry: RegistryEntry;
@@ -22,7 +22,7 @@ const parts = (id: string) => id.split(/(?<=[/.:])/);
   class="registry-entry"
   data-index={index}
   data-kind={kindOf(entry)}
-  data-language={languageOf(entry.instruments) ?? ''}
+  data-language={languageFor(entry) ?? ''}
   data-tiers={[...new Set(entry.options.map((o) => o.tier))].join(' ')}
 >
   {entry.options.map((o, i) => {

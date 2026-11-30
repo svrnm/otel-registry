@@ -1,8 +1,8 @@
 // Client-side search and filters for the registry page. The pure functions are exported
 // for tests; everything touching the DOM runs only in a browser.
 import MiniSearch from 'minisearch';
-import { heading, kindOf, languageName, ownerOf, TIER_NAMES, typeLabel } from '../registry/display.ts';
-import { languageOf, nameOf, typeOf } from '../registry/ids.ts';
+import { heading, kindOf, languageFor, languageName, ownerOf, TIER_NAMES, typeLabel } from '../registry/display.ts';
+import { nameOf, typeOf } from '../registry/ids.ts';
 import type { Id } from '../registry/ids.ts';
 
 export interface Filters {
@@ -43,13 +43,17 @@ const QUALIFIERS: Record<'language' | 'tier' | 'kind', { names: string[]; values
       php: ['php'],
       erlang: ['erlang', 'elixir'],
       rust: ['rust'],
+      // Documented languages without a package registry of their own; their entries are GitHub paths.
+      cpp: ['cpp', 'c++', 'c'],
+      swift: ['swift'],
+      kotlin: ['kotlin', 'android'],
     },
   },
   tier: {
     names: ['support', 'tier'],
     values: { native: ['native'], 'first-party': ['first-party', 'firstparty'], otel: ['opentelemetry', 'otel'], 'third-party': ['third-party', 'thirdparty'] },
   },
-  kind: { names: ['kind'], values: { library: ['library', 'libraries', 'libs'], application: ['application', 'applications', 'apps'] } },
+  kind: { names: ['kind'], values: { library: ['library', 'libraries', 'libs'], application: ['application', 'applications', 'apps'], language: ['language', 'languages'] } },
 };
 
 /** The value a typed word stands for: one of its spellings, or the start of one if only one value fits. */
@@ -63,12 +67,16 @@ function valueOf(values: Record<string, string[]>, typed: string): string | unde
 /** The values a filter holds. Several are written with commas, and an entry has to match any one. */
 const picked = (v?: string): string[] => (v ? v.split(',').filter(Boolean) : []);
 
+/** Values the page has that the table above does not list, such as a language only the data knows. */
+export type Also = Partial<Record<(typeof KEYS)[number], string[]>>;
+
 /** A typed word that is a qualifier: which filter, and for each value typed, what it stands for if anything. */
-function qualifierOf(token: string) {
+function qualifierOf(token: string, also: Also) {
   const [, name, typed] = /^([a-z]+):(.*)$/i.exec(token) ?? [];
   const key = name && KEYS.find((k) => QUALIFIERS[k].names.includes(name.toLowerCase()));
   if (!key) return undefined;
-  return { key, name: `${name}:`, parts: typed.split(',').map((text) => ({ text, value: valueOf(QUALIFIERS[key].values, text.toLowerCase()) })) };
+  const values = { ...Object.fromEntries((also[key] ?? []).map((v) => [v, [v]])), ...QUALIFIERS[key].values };
+  return { key, name: `${name}:`, parts: typed.split(',').map((text) => ({ text, value: valueOf(values, text.toLowerCase()) })) };
 }
 
 /**
@@ -77,11 +85,11 @@ function qualifierOf(token: string) {
  * does not empty while one is being typed. Any other word with a colon is just a word:
  * "io.grpc:grpc-core" is a Maven id.
  */
-export function parseQuery(text: string): Filters {
+export function parseQuery(text: string, also: Also = {}): Filters {
   const found: Record<(typeof KEYS)[number], string[]> = { language: [], tier: [], kind: [] };
   const rest: string[] = [];
   for (const token of text.split(/\s+/).filter(Boolean)) {
-    const q = qualifierOf(token);
+    const q = qualifierOf(token, also);
     if (!q) rest.push(token);
     else for (const { value } of q.parts) if (value && !found[q.key].includes(value)) found[q.key].push(value);
   }
@@ -92,9 +100,9 @@ export function parseQuery(text: string): Filters {
  * The box's text cut into pieces, each marked if it is part of a qualifier that filters:
  * the name, and each value that is understood. Joined, the pieces are the text again.
  */
-export function pieces(text: string): { text: string; filters: boolean }[] {
+export function pieces(text: string, also: Also = {}): { text: string; filters: boolean }[] {
   const cut = text.split(/(\s+)/).filter(Boolean).flatMap((token) => {
-    const q = qualifierOf(token);
+    const q = qualifierOf(token, also);
     if (!q?.parts.some((p) => p.value)) return [{ text: token, filters: false }];
     return [{ text: q.name, filters: true }, ...q.parts.map((p, i) => ({ text: (i ? ',' : '') + p.text, filters: !!p.value }))];
   });
@@ -124,6 +132,7 @@ export function toggle(current: string | undefined, value: string): string | und
 interface SearchEntry {
   instruments: Id;
   name?: string;
+  language?: string;
   cncf?: string;
   options: { package?: Id; tier?: string; repo?: string; license?: string }[];
 }
@@ -146,7 +155,7 @@ function searchDocs(entries: SearchEntry[]) {
   return entries.map((e, i) => {
     const name = heading(e);
     const packages = e.options.map((o) => (o.package ? nameOf(o.package) : '')).join(' ');
-    const language = languageOf(e.instruments);
+    const language = languageFor(e);
     const facts = [
       typeOf(e.instruments),
       typeLabel(e.instruments),
@@ -214,15 +223,18 @@ function init() {
   const table = document.getElementById('results-table')!;
   const empty = document.getElementById('no-results')!;
   const reset = document.getElementById('reset')!;
+  const options = KEYS.map((key) => [key, [...document.querySelectorAll<HTMLElement>(`#${key}Filter [data-value]`)]] as const);
+  // Whatever the rail offers can be typed, including a language that only the data knows.
+  const also: Also = Object.fromEntries(options.map(([key, buttons]) => [key, buttons.map((b) => b.dataset.value!).filter((v) => v !== 'all')]));
   // The search box is the one place that says what is being shown: the words, and every
   // filter as a qualifier. The rail writes into it, and typing into it presses the rail.
   const fromUrl = readParams(location.search);
-  const filters: Filters = { ...fromUrl, ...parseQuery(fromUrl.s ?? '') };
+  const filters: Filters = { ...fromUrl, ...parseQuery(fromUrl.s ?? '', also) };
   // An input cannot colour part of its text, so a copy of it sits underneath and the input's
   // own text is made see-through. The class is set here: without this script, typing stays visible.
   const mirror = document.getElementById('search-mirror')!;
   const paint = () => {
-    mirror.replaceChildren(...pieces(input.value).map((p) => (p.filters ? Object.assign(document.createElement('span'), { className: 'q', textContent: p.text }) : p.text)));
+    mirror.replaceChildren(...pieces(input.value, also).map((p) => (p.filters ? Object.assign(document.createElement('span'), { className: 'q', textContent: p.text }) : p.text)));
     mirror.scrollLeft = input.scrollLeft;
   };
   const write = (text: string) => {
@@ -232,7 +244,6 @@ function init() {
   document.getElementById('searchForm')!.classList.add('search--live');
   input.addEventListener('scroll', () => (mirror.scrollLeft = input.scrollLeft));
 
-  const options = KEYS.map((key) => [key, [...document.querySelectorAll<HTMLElement>(`#${key}Filter [data-value]`)]] as const);
   let search: ((query: string) => number[]) | undefined;
 
   // The index is built from the same file the page was, the first time something is typed.
@@ -295,7 +306,7 @@ function init() {
   let timer: number | undefined;
   write(formatQuery(filters));
   const typed = () => {
-    const now = parseQuery(input.value);
+    const now = parseQuery(input.value, also);
     for (const k of ['s', ...KEYS] as const) filters[k] = now[k];
     apply();
   };

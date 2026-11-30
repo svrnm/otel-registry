@@ -29,6 +29,9 @@ export const TYPES: Record<string, TypeInfo> = {
   javaagent: { language: 'java' },
   github: { page: githubPage },
   web: {},
+  // A programming language: what an implementation of OpenTelemetry that is not part of the
+  // project is for. Only ever what a record instruments, never a record.
+  language: {},
 };
 
 export function parseId(s: string): { type: string; name: string } | undefined {
@@ -40,7 +43,12 @@ export function parseId(s: string): { type: string; name: string } | undefined {
 
 export const typeOf = (id: Id): string => id.slice(0, id.indexOf(':'));
 export const nameOf = (id: Id): string => id.slice(id.indexOf(':') + 1);
-export const languageOf = (id: Id): string | undefined => TYPES[typeOf(id)]?.language;
+export const languageOf = (id: Id): string | undefined => (typeOf(id) === 'language' ? nameOf(id) : TYPES[typeOf(id)]?.language);
+
+// GitHub's names for languages that the registry already has a code for.
+const GITHUB_LANGUAGES: Record<string, string> = { 'C++': 'cpp', C: 'cpp', 'C#': 'dotnet', 'F#': 'dotnet', JavaScript: 'js', TypeScript: 'js', Elixir: 'erlang' };
+/** The registry's code for what GitHub calls a repository's main language. */
+export const languageCode = (name: string): string => GITHUB_LANGUAGES[name] ?? name.toLowerCase().replace(/[^a-z0-9+#]+/g, '-');
 export const pageOf = (id: Id): string | undefined => TYPES[typeOf(id)]?.page?.(nameOf(id));
 
 /** `file` is relative to the data dir: "<type>/<name>.yml". Maven's group:artifact is group/artifact on disk. */
