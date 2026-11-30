@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import Entry from '../components/Entry.astro';
 import type { RegistryEntry } from '../registry/merge.ts';
 import { languageOf } from '../registry/ids.ts';
-import { kindOf, TIER_NAMES } from '../registry/display.ts';
+import { kindOf, languageName, TIER_NAMES } from '../registry/display.ts';
 import '../styles/registry.css';
 
 const entries: RegistryEntry[] = JSON.parse(readFileSync('public/registry.json', 'utf8'));
@@ -20,8 +20,6 @@ const perLanguage = count((e) => [languageOf(e.instruments)]);
 const perTier = count((e) => e.options.map((o) => o.tier));
 const perKind = count((e) => [kindOf(e)]);
 
-const NAMES: Record<string, string> = { dotnet: '.NET', erlang: 'Erlang and Elixir', js: 'JavaScript', php: 'PHP' };
-const languageName = (id: string) => NAMES[id] ?? id.charAt(0).toUpperCase() + id.slice(1);
 const languages = Object.keys(perLanguage).sort((a, b) => perLanguage[b] - perLanguage[a]);
 
 const TIER_MEANS: Record<string, string> = {
@@ -70,7 +68,14 @@ const TIER_MEANS: Record<string, string> = {
           <label class="visually-hidden" for="input-s">Search the registry</label>
           <svg aria-hidden="true"><use href="#i-search"></use></svg>
           <input id="input-s" type="search" name="s" placeholder={`Search ${entries.length} libraries and applications`} autocomplete="off" spellcheck="false" />
+          <kbd title="Press / to search">/</kbd>
         </form>
+        <p class="search__hint">
+          Search by name, package, language, licence or kind of support, in any combination. Try
+          {['redis', 'python kafka', 'native cncf'].map((q, i, all) => (
+            <Fragment>{i === all.length - 1 ? ' or ' : ' '}<button type="button" class="linklike" data-example={q}>{q}</button>{i < all.length - 2 ? ',' : ''}</Fragment>
+          ))}.
+        </p>
       </div>
 
       <div class="layout">

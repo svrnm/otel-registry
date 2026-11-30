@@ -1,8 +1,8 @@
-// Client-side search and filters for the registry page. The two pure functions are
-// exported for tests; everything touching the DOM runs only in a browser.
+// Client-side search and filters for the registry page. The pure functions are exported
+// for tests; everything touching the DOM runs only in a browser.
 import MiniSearch from 'minisearch';
-import { heading, ownerOf } from '../registry/display.ts';
-import { languageOf, nameOf } from '../registry/ids.ts';
+import { heading, kindOf, languageName, ownerOf, TIER_NAMES, typeLabel } from '../registry/display.ts';
+import { languageOf, nameOf, typeOf } from '../registry/ids.ts';
 import type { Id } from '../registry/ids.ts';
 
 export interface Filters {
@@ -26,29 +26,88 @@ export function readParams(search: string): Filters {
   return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== undefined));
 }
 
-export const SEARCH = {
-  fields: ["heading", "key", "language", "labels", "owners"],
-  searchOptions: { prefix: true, fuzzy: 0.2, boost: { heading: 4, key: 2, labels: 2 }, combineWith: "AND" as const },
-};
-
-/**
- * One search document per entry. The registry has no ids of its own, so a document is
- * identified by its position, which is also the card's data-index. The entry's own
- * "type:name" id is searchable under `key`: MiniSearch reserves `id`.
- */
-export function searchDocs(entries: { instruments: Id; name?: string; options: { package?: Id; repo?: string }[] }[]) {
-  return entries.map((e, i) => ({
-    id: i,
-    heading: heading(e),
-    key: e.instruments,
-    language: languageOf(e.instruments) ?? "",
-    labels: e.options.map((o) => (o.package ? nameOf(o.package) : "")).join(" "),
-    owners: e.options.map((o) => ownerOf(o.repo) ?? "").join(" "),
-  }));
+interface SearchEntry {
+  instruments: Id;
+  name?: string;
+  cncf?: string;
+  options: { package?: Id; tier?: string; repo?: string; license?: string }[];
 }
 
-export function matches(entry: { language?: string; kind: string; tiers: string[] }, f: Filters): boolean {
+const SEARCH = {
+  fields: ['name', 'packages', 'owners', 'parts', 'facts'],
+  searchOptions: { boost: { name: 6, packages: 3, parts: 0.5 } },
+};
+
+const words = (text: string) => text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+/** The endings of each word, so that a search for "redis" also finds "ioredis". */
+const endings = (text: string) => [...new Set(words(text).flatMap((w) => Array.from({ length: Math.max(0, w.length - 3) }, (_, i) => w.slice(i + 1))))].join(' ');
+
+/**
+ * One search document per entry, identified by its position, which is also the entry's
+ * data-index. Besides names, it holds the facts people filter by in words: language,
+ * ecosystem, kind of support, licence, CNCF status.
+ */
+function searchDocs(entries: SearchEntry[]) {
+  return entries.map((e, i) => {
+    const name = heading(e);
+    const packages = e.options.map((o) => (o.package ? nameOf(o.package) : '')).join(' ');
+    const language = languageOf(e.instruments);
+    const facts = [
+      typeOf(e.instruments),
+      typeLabel(e.instruments),
+      language,
+      language && languageName(language),
+      kindOf(e),
+      e.cncf && `CNCF ${e.cncf}`,
+      ...e.options.flatMap((o) => [o.tier && TIER_NAMES[o.tier], o.license, o.package && typeLabel(o.package)]),
+    ];
+    return { id: i, name, packages, owners: e.options.map((o) => ownerOf(o.repo) ?? '').join(' '), facts: facts.filter(Boolean).join(' '), parts: endings(`${name} ${packages}`) };
+  });
+}
+
+/** Builds the index once and answers a query with entry positions, best first. */
+export function createSearch(entries: SearchEntry[]): (query: string) => number[] {
+  const docs = searchDocs(entries);
+  const index = new MiniSearch(SEARCH);
+  index.addAll(docs);
+  // An entry called exactly what was typed comes first: "redis" before "go-redis" and "ioredis".
+  const called = docs.map((d) => [d.name.toLowerCase(), d.name.toLowerCase().split(/[/:]/).pop()!]);
+  return (query) => {
+    const terms = words(query);
+    if (!terms.length) return [];
+    const exact = (i: number) => (called[i].includes(query.trim().toLowerCase()) || terms.some((t) => called[i].includes(t)) ? 1 : 0);
+    // Every word has to match somewhere. In a name it may be the start of a word, the end of
+    // one, or one typo away if it is long enough ("mit" is one edit from "git" and "kit").
+    // A fact such as a language or a licence has to be the word itself: "java" is not JavaScript.
+    const word = (t: string) => ({
+      combineWith: 'OR' as const,
+      queries: [
+        { queries: [t], fields: ['name', 'packages', 'owners'], prefix: true, fuzzy: t.length > 4 ? 0.2 : false },
+        { queries: [t], fields: ['parts'], prefix: true },
+        { queries: [t], fields: ['facts'] },
+      ],
+    });
+    return index
+      .search({ combineWith: 'AND', queries: terms.map(word) })
+      .map((r) => r.id as number)
+      .sort((a, b) => exact(b) - exact(a));
+  };
+}
+
+interface Meta {
+  language?: string;
+  kind: string;
+  tiers: string[];
+}
+
+export function matches(entry: Meta, f: Filters): boolean {
   return (!f.language || entry.language === f.language) && (!f.kind || entry.kind === f.kind) && (!f.tier || entry.tiers.includes(f.tier));
+}
+
+/** How many entries one option of a filter would show, given the search and the other filters. */
+export function countWith(entries: (Meta & { found: boolean })[], f: Filters, key: 'language' | 'tier' | 'kind', value: string): number {
+  const with_ = { ...f, [key]: value === 'all' ? undefined : value };
+  return entries.filter((e) => e.found && matches(e, with_)).length;
 }
 
 const KEYS = ['language', 'tier', 'kind'] as const;
@@ -62,28 +121,30 @@ function init() {
   const empty = document.getElementById('no-results')!;
   const reset = document.getElementById('reset')!;
   const filters = readParams(location.search);
-  let index: MiniSearch | undefined;
+  const options = KEYS.map((key) => [key, [...document.querySelectorAll<HTMLElement>(`#${key}Filter [data-value]`)]] as const);
+  let search: ((query: string) => number[]) | undefined;
 
+  // The index is built from the same file the page was, the first time something is typed.
   async function ranked(query: string): Promise<string[]> {
-    if (!index) {
-      const data: any[] = await (await fetch(list.dataset.source!)).json();
-      index = new MiniSearch(SEARCH);
-      index.addAll(searchDocs(data));
-    }
-    return index.search(query).map((r) => String(r.id));
+    search ??= createSearch(await (await fetch(list.dataset.source!)).json());
+    return search(query).map(String);
   }
 
   async function apply() {
     const order = filters.s ? await ranked(filters.s) : null;
     const rank = order ? new Map(order.map((id, i) => [id, i])) : null;
+    const metas = entries.map((entry) => ({
+      language: entry.dataset.language || undefined,
+      kind: entry.dataset.kind!,
+      tiers: entry.dataset.tiers!.split(' '),
+      found: !rank || rank.has(entry.dataset.index!),
+    }));
     let shown = 0;
-    for (const entry of entries) {
-      const visible =
-        matches({ language: entry.dataset.language || undefined, kind: entry.dataset.kind!, tiers: entry.dataset.tiers!.split(' ') }, filters) &&
-        (!rank || rank.has(entry.dataset.index!));
+    entries.forEach((entry, i) => {
+      const visible = metas[i].found && matches(metas[i], filters);
       entry.hidden = !visible;
       if (visible) shown++;
-    }
+    });
     // Best match first while searching, alphabetical otherwise.
     const sorted = rank ? [...entries].sort((a, b) => (rank.get(a.dataset.index!) ?? Infinity) - (rank.get(b.dataset.index!) ?? Infinity)) : entries;
     list.append(...sorted);
@@ -93,9 +154,13 @@ function init() {
     reset.hidden = !active;
     table.hidden = shown === 0;
     empty.hidden = shown > 0;
-    for (const key of KEYS) {
-      for (const button of document.querySelectorAll<HTMLElement>(`#${key}Filter [data-value]`)) {
+    // Each option says how many entries it would show for what has been typed and picked.
+    for (const [key, buttons] of options) {
+      for (const button of buttons) {
+        const n = countWith(metas, filters, key, button.dataset.value!);
         button.setAttribute('aria-pressed', String(button.dataset.value === (filters[key] ?? 'all')));
+        button.toggleAttribute('data-empty', n === 0);
+        button.querySelector('.n')!.textContent = String(n);
       }
     }
 
@@ -116,17 +181,31 @@ function init() {
 
   let timer: number | undefined;
   input.value = filters.s ?? '';
-  input.addEventListener('input', () => {
-    clearTimeout(timer);
-    timer = window.setTimeout(() => {
-      filters.s = input.value.trim() || undefined;
-      apply();
-    }, 150);
-  });
-  document.getElementById('searchForm')!.addEventListener('submit', (ev) => {
-    ev.preventDefault();
+  const typed = () => {
     filters.s = input.value.trim() || undefined;
     apply();
+  };
+  input.addEventListener('input', () => {
+    clearTimeout(timer);
+    timer = window.setTimeout(typed, 120);
+  });
+  // "/" jumps to the search box from anywhere on the page.
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key !== '/' || ev.metaKey || ev.ctrlKey || ev.altKey || (ev.target as HTMLElement).matches('input, textarea, select')) return;
+    ev.preventDefault();
+    input.focus();
+    input.select();
+  });
+  for (const example of document.querySelectorAll<HTMLElement>('[data-example]')) {
+    example.addEventListener('click', () => {
+      input.value = example.dataset.example!;
+      typed();
+      input.focus();
+    });
+  }
+  document.getElementById('searchForm')!.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    typed();
   });
   const clear = () => {
     input.value = '';

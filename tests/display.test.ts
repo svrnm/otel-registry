@@ -72,19 +72,57 @@ test('OpenTelemetry instrumentation that names nothing it instruments is not an 
   assert.equal(kindOf(anr), 'library');
 });
 
-test('search finds an entry by its id, its options and its owners, and answers with its position on the page', async () => {
-  const { default: MiniSearch } = await import('minisearch');
-  const { SEARCH, searchDocs } = await import('../src/scripts/search.ts');
+const found = async (query: string) => {
+  const { createSearch } = await import('../src/scripts/search.ts');
   const entries = [
     app,
-    { instruments: 'npm:@nestjs/core' as const, options: [{ package: 'npm:nestjs-otel' as const, tier: 'third-party' as const, repo: 'https://github.com/pragmaticivan/nestjs-otel' }] },
+    { instruments: 'npm:@nestjs/core' as const, options: [{ package: 'npm:nestjs-otel' as const, tier: 'third-party' as const, repo: 'https://github.com/pragmaticivan/nestjs-otel', license: 'MIT' }] },
     closed,
+    { instruments: 'go:github.com/redis/go-redis' as const, cncf: 'graduated', options: [{ package: 'go:github.com/redis/go-redis/extra/redisotel' as const, tier: 'first-party' as const, license: 'BSD-2-Clause' }] },
+    { instruments: 'npm:ioredis' as const, options: [{ package: 'npm:@opentelemetry/instrumentation-ioredis' as const, tier: 'otel' as const, license: 'Apache-2.0' }] },
+    { instruments: 'pypi:redis' as const, options: [{ package: 'pypi:opentelemetry-instrumentation-redis' as const, tier: 'otel' as const, license: 'Apache-2.0' }] },
+    { instruments: 'maven:redis.clients:jedis' as const, options: [{ package: 'javaagent:jedis' as const, tier: 'otel' as const, license: 'Apache-2.0' }] },
   ];
-  const index = new MiniSearch(SEARCH);
-  index.addAll(searchDocs(entries));
-  const find = (q: string) => index.search(q).map((r) => r.id);
-  assert.deepEqual(find('nestjs'), [1]);
-  assert.deepEqual(find('pragmaticivan'), [1]);
-  assert.deepEqual(find('kubernetes'), [0]);
-  assert.deepEqual(find('claude'), [2]);
+  return createSearch(entries)(query).map((i) => entries[i].instruments);
+};
+
+test('search finds an entry by its name, its packages and its owners', async () => {
+  assert.deepEqual(await found('nestjs'), ['npm:@nestjs/core']);
+  assert.deepEqual(await found('pragmaticivan'), ['npm:@nestjs/core']);
+  assert.deepEqual(await found('claude'), ['web:claude-code']);
+});
+
+test('search matches inside a name, and puts the entry called exactly that first', async () => {
+  const redis = await found('redis');
+  assert.equal(redis[0], 'pypi:redis');
+  assert.ok(redis.includes('npm:ioredis'), 'a name that only contains the word is found too');
+  assert.deepEqual(await found('nest'), ['npm:@nestjs/core']);
+});
+
+test('search understands language, ecosystem, kind of support, licence and CNCF status', async () => {
+  assert.deepEqual(await found('python redis'), ['pypi:redis']);
+  assert.deepEqual(await found('javascript redis'), ['npm:ioredis']);
+  assert.deepEqual(await found('redis first party'), ['go:github.com/redis/go-redis']);
+  assert.deepEqual(await found('java agent'), ['maven:redis.clients:jedis']);
+  assert.deepEqual(await found('mit'), ['npm:@nestjs/core']);
+  assert.deepEqual((await found('native application')).sort(), ['github:kubernetes/kubernetes', 'web:claude-code']);
+  assert.deepEqual(await found('cncf'), ['go:github.com/redis/go-redis']);
+});
+
+test('search forgives a typo in a longer word, and does not guess at a short one', async () => {
+  assert.deepEqual(await found('kuberntes'), ['github:kubernetes/kubernetes']);
+  assert.deepEqual(await found('mot'), []);
+});
+
+test('a filter option counts what it would show, given the search and the other filters', async () => {
+  const { countWith } = await import('../src/scripts/search.ts');
+  const metas = [
+    { language: 'js', kind: 'library', tiers: ['otel', 'third-party'], found: true },
+    { language: 'js', kind: 'library', tiers: ['native'], found: false },
+    { language: 'python', kind: 'library', tiers: ['otel'], found: true },
+    { kind: 'application', tiers: ['native'], found: true },
+  ];
+  // Its own filter is left out: the Language options still show what else there is while "js" is picked.
+  assert.deepEqual(['all', 'js', 'python'].map((v) => countWith(metas, { language: 'js' }, 'language', v)), [3, 1, 1]);
+  assert.deepEqual(['all', 'otel', 'native'].map((v) => countWith(metas, { language: 'js' }, 'tier', v)), [1, 1, 0]);
 });

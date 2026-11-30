@@ -13,6 +13,9 @@ const TYPE_LABELS: Record<string, string> = {
   npm: 'npm', pypi: 'PyPI', gem: 'RubyGems', nuget: 'NuGet', maven: 'Maven', go: 'Go', crates: 'crates.io', hex: 'Hex', packagist: 'Packagist', github: 'GitHub', javaagent: 'Java agent',
 };
 
+const LANGUAGE_NAMES: Record<string, string> = { dotnet: '.NET', erlang: 'Erlang and Elixir', js: 'JavaScript', php: 'PHP' };
+export const languageName = (code: string): string => LANGUAGE_NAMES[code] ?? code.charAt(0).toUpperCase() + code.slice(1);
+
 /** The four kinds of support, in the order they are listed. */
 export const TIER_NAMES: Record<string, string> = { native: 'Native', 'first-party': 'First party', otel: 'OpenTelemetry', 'third-party': 'Third party' };
 

@@ -281,6 +281,12 @@ counts beside the results, and the results as one table.
 - **Type and colour:** names are sans-serif; what you type to install is
   monospace. Colour is spent in one place, the dot for the kind of support, in
   OpenTelemetry's orange and blue. Light and dark follow the system setting.
+- **Search:** spans the page and filters as you type. A word may be the start
+  or the end of a name ("redis" finds "ioredis"), or one typo away if it is
+  long enough. It can also be a fact: a language, an ecosystem, a licence, a
+  kind of support or "cncf", so "python kafka" and "native cncf" work. The
+  entry called exactly what was typed comes first. The filter counts follow
+  the search.
 - **No framework:** plain CSS and the system fonts. Search is client-side with
   MiniSearch.
 - `?s=` and `?language=` work as they do today. `?component=` is ignored so old

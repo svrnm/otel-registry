@@ -162,9 +162,40 @@ a {
   font-size: 1.125rem;
 }
 
+/* The search box spans the page: it is the control for everything beneath it. */
 .search {
   position: relative;
-  max-width: 44rem;
+}
+
+.search kbd {
+  position: absolute;
+  top: 50%;
+  right: 1rem;
+  translate: 0 -50%;
+  padding: 0.0625rem 0.4375rem;
+  border: 1px solid var(--line);
+  border-radius: 0.25rem;
+  color: var(--muted);
+  font: 0.8125rem var(--mono);
+  pointer-events: none;
+}
+
+/* No keyboard, or already typing: the shortcut hint would only be in the way. */
+.search input:focus ~ kbd,
+.search input:not(:placeholder-shown) ~ kbd {
+  display: none;
+}
+
+@media (hover: none) {
+  .search kbd {
+    display: none;
+  }
+}
+
+.intro .search__hint {
+  max-width: none;
+  margin: 0.625rem 0 0;
+  font-size: 0.875rem;
 }
 
 .search svg {
@@ -267,6 +298,11 @@ a {
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--line);
   font-weight: 600;
+}
+
+.facet button[data-empty]:not([aria-pressed='true']) {
+  color: var(--muted);
+  opacity: 0.6;
 }
 
 .facet .n {
