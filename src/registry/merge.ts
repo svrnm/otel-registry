@@ -29,6 +29,8 @@ export interface RegistryEntry {
   /** Only where the id's package registry does not imply one: read from the repository on GitHub. */
   language?: string;
   cncf?: CncfLevel;
+  /** What the package says about itself in its registry, or its repository on GitHub. Words to search by. */
+  about?: string;
   options: RegistryOption[];
 }
 
@@ -41,7 +43,7 @@ const compare = (a: string, b: string) => a.localeCompare(b, 'en', { sensitivity
 /** What an entry sorts under: its name, or its id without type and npm scope marker. */
 const sortKey = (e: RegistryEntry) => e.name ?? nameOf(e.instruments).replace(/^@/, '');
 
-export function buildRegistry(items: Instrumentation[], lookup: Lookup, cncf: Map<string, CncfLevel>, findings: Finding[], facts: Facts = new Map()): RegistryEntry[] {
+export function buildRegistry(items: Instrumentation[], lookup: Lookup, cncf: Map<string, CncfLevel>, findings: Finding[], facts: Facts = new Map(), more: Lookup = new Map()): RegistryEntry[] {
   const hidden = new Set(findings.map((f) => f.file));
   const entries = new Map<Id, RegistryEntry>();
 
@@ -70,6 +72,10 @@ export function buildRegistry(items: Instrumentation[], lookup: Lookup, cncf: Ma
   for (const e of entries.values()) {
     // An npm package is JavaScript; a path on GitHub could be anything, so GitHub is asked. Not
     // for an application: it is something you run, not something you write code against.
+    const own = [lookup.get(e.instruments), more.get(e.instruments)].find((p) => p && p !== 'unknown' && p.about);
+    const repoFacts = facts.get(repoKey(repoOf(lookup, e.instruments)) ?? '');
+    const about = (own && own !== 'unknown' ? own.about : undefined) ?? (typeOf(e.instruments) === 'github' && repoFacts && repoFacts !== 'unknown' ? repoFacts.description : undefined);
+    if (about) e.about = about;
     if (!languageOf(e.instruments) && kindOf(e) === 'library') {
       const key = repoKey(repoOf(lookup, e.instruments)) ?? '';
       const named = OTEL_REPO.exec(key)?.[1];
@@ -81,6 +87,6 @@ export function buildRegistry(items: Instrumentation[], lookup: Lookup, cncf: Ma
   }
   // Key order is part of the output: what is instrumented first, options last.
   return [...entries.values()]
-    .map(({ instruments, name, language, cncf: level, options }) => ({ instruments, ...(name ? { name } : {}), ...(language ? { language } : {}), ...(level ? { cncf: level } : {}), options }))
+    .map(({ instruments, name, language, cncf: level, about, options }) => ({ instruments, ...(name ? { name } : {}), ...(language ? { language } : {}), ...(level ? { cncf: level } : {}), ...(about ? { about } : {}), options }))
     .sort((a, b) => compare(sortKey(a), sortKey(b)) || compare(a.instruments, b.instruments));
 }

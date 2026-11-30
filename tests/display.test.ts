@@ -26,11 +26,8 @@ test('a row says what to install and links each place once', () => {
   // A package that only lives on GitHub: its page is its repository.
   const dir = 'https://github.com/open-telemetry/opentelemetry-android/tree/HEAD/instrumentation/okhttp3';
   assert.equal(rowOf(lib, { package: 'github:open-telemetry/opentelemetry-android/instrumentation/okhttp3', tier: 'otel', repo: dir }).source, undefined);
-  // A Java agent module has no page of its own: the label goes to its repository.
-  const agent = rowOf(lib, { package: 'javaagent:jedis', tier: 'otel', repo: 'https://github.com/open-telemetry/x/tree/main/jedis' });
-  assert.deepEqual([agent.href, agent.source], ['https://github.com/open-telemetry/x/tree/main/jedis', undefined]);
-  // Its ecosystem is named only where it is not the entry's: an npm entry does not say "npm" on every row.
-  assert.deepEqual([agent.label, agent.type], ['jedis', 'Java agent']);
+  // A package in another ecosystem than the entry's says so: an npm entry does not say "npm" on every row.
+  assert.equal(rowOf(lib, { package: 'github:acme/nest-otel', tier: 'third-party' }).type, 'GitHub');
 });
 
 test('a row with no package says why there is nothing to name', () => {
@@ -41,7 +38,7 @@ test('a row with no package says why there is nothing to name', () => {
   assert.deepEqual([native.label, native.source], ['Built in', 'https://github.com/MassTransit/MassTransit']);
   // Instrumentation that names nothing it instruments is the entry itself.
   const self = (instruments: `${string}:${string}`) => rowOf({ instruments, options: [] }, { tier: 'otel' }).label;
-  assert.deepEqual([self('npm:@opentelemetry/instrumentation-dns'), self('javaagent:executors'), self('github:open-telemetry/x/anr')], ['This package', 'Part of the Java agent', 'This project']);
+  assert.deepEqual([self('npm:@opentelemetry/instrumentation-dns'), self('javaagent:executors'), self('github:open-telemetry/x/anr')], ['This package', 'OpenTelemetry Java agent', 'This project']);
 });
 
 test('typeLabel and ownerOf', () => {
@@ -215,4 +212,63 @@ test('a language that is only in the data can still be typed and picked as a fil
   assert.deepEqual(pieces('language:perl', also).map((p) => p.filters), [true]);
   // The documented languages that have no package registry of their own are always known.
   assert.deepEqual(parseQuery('language:c++,swift,android'), { language: 'cpp,swift,kotlin' });
+});
+
+test('a link is read the same way as what is typed, whatever spelling it uses', async () => {
+  const { fromUrl } = await import('../src/scripts/search.ts');
+  assert.deepEqual(fromUrl('?language=Python'), { language: 'python' });
+  assert.deepEqual(fromUrl('?language=elixir&kind=apps&tier=opentelemetry'), { language: 'erlang', tier: 'otel', kind: 'application' });
+  // A qualifier inside ?s= is a filter, not a word to search for, and is not said twice.
+  assert.deepEqual(fromUrl('?s=redis+language:java'), { s: 'redis', language: 'java' });
+  // A value this registry does not have filters nothing, instead of showing an empty list.
+  assert.deepEqual(fromUrl('?language=collector&component=exporter'), {});
+  assert.deepEqual(fromUrl('?language=perl', { language: ['perl'] }), { language: 'perl' });
+});
+
+test('a search for something this registry does not list is recognised, so the page can say where it is', async () => {
+  const { outOfScope } = await import('../src/scripts/search.ts');
+  assert.equal(outOfScope('?component=exporter', ''), true);
+  assert.equal(outOfScope('?language=collector', ''), true);
+  assert.equal(outOfScope('', 'kafka exporter'), true);
+  assert.equal(outOfScope('', 'otlp receiver'), true);
+  assert.equal(outOfScope('?component=instrumentation&language=js', 'express'), false);
+  assert.equal(outOfScope('', 'mysql-connector-python'), false);
+});
+
+test('search: C++ and .NET are languages, not the letter c and the word net; a licence can be asked for by name', async () => {
+  const { createSearch, parseQuery } = await import('../src/scripts/search.ts');
+  const entries = [
+    { instruments: 'github:boostorg/log' as const, language: 'cpp', options: [{ package: 'github:open-telemetry/opentelemetry-cpp-contrib/instrumentation/boost_log' as const, tier: 'otel' as const }] },
+    { instruments: 'npm:cassandra-driver' as const, options: [{ package: 'npm:@opentelemetry/instrumentation-cassandra-driver' as const, tier: 'otel' as const }] },
+    { instruments: 'nuget:Npgsql' as const, options: [{ package: 'nuget:Npgsql.OpenTelemetry' as const, tier: 'first-party' as const }] },
+    { instruments: 'npm:netlify' as const, options: [{ package: 'npm:netlify-otel' as const, tier: 'third-party' as const, license: 'MIT' }] },
+  ];
+  const found = (q: string) => createSearch(entries)(q).map((i) => entries[i].instruments);
+  assert.deepEqual(found('c++'), ['github:boostorg/log']);
+  assert.deepEqual(found('.net'), ['nuget:Npgsql']);
+  assert.deepEqual(found('c#'), ['nuget:Npgsql']);
+  assert.deepEqual(parseQuery('redis license:MIT'), { s: 'redis MIT' });
+  assert.deepEqual(parseQuery('licence:apache-2.0'), { s: 'apache-2.0' });
+});
+
+test('search: a typo is only forgiven when nothing matches as typed, and what a package says about itself is searched', async () => {
+  const { createSearch } = await import('../src/scripts/search.ts');
+  const entries = [
+    { instruments: 'npm:@nestjs/core' as const, options: [{ package: 'npm:nestjs-otel' as const, tier: 'third-party' as const }] },
+    { instruments: 'npm:next' as const, about: 'The React Framework nextjs vercel', options: [{ tier: 'native' as const }] },
+    { instruments: 'npm:pg' as const, about: 'PostgreSQL client - pure javascript & libpq with the same API postgres', options: [{ package: 'npm:@opentelemetry/instrumentation-pg' as const, tier: 'otel' as const }] },
+  ];
+  const found = (q: string) => createSearch(entries)(q).map((i) => entries[i].instruments);
+  assert.deepEqual(found('nextjs'), ['npm:next']);
+  assert.deepEqual(found('postgres'), ['npm:pg']);
+  assert.deepEqual(found('nestjz'), ['npm:@nestjs/core']);
+});
+
+test('a Java agent module says what to install: the agent', () => {
+  const jedis = rowOf({ instruments: 'maven:redis.clients:jedis', options: [] }, { package: 'javaagent:jedis', tier: 'otel', repo: 'https://github.com/open-telemetry/opentelemetry-java-instrumentation/tree/main/instrumentation/jedis' });
+  assert.deepEqual([jedis.label, jedis.isPackage, jedis.type, jedis.href, jedis.source], [
+    'OpenTelemetry Java agent', false, 'module jedis', 'https://opentelemetry.io/docs/zero-code/java/agent/', 'https://github.com/open-telemetry/opentelemetry-java-instrumentation/tree/main/instrumentation/jedis',
+  ]);
+  const own = rowOf({ instruments: 'javaagent:executors', options: [] }, { tier: 'otel', repo: 'https://github.com/open-telemetry/opentelemetry-java-instrumentation/tree/main/instrumentation/executors' });
+  assert.deepEqual([own.label, own.type, own.href], ['OpenTelemetry Java agent', undefined, 'https://opentelemetry.io/docs/zero-code/java/agent/']);
 });

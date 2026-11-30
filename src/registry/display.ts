@@ -39,7 +39,8 @@ export function ownerOf(url: string | undefined): string | undefined {
 }
 
 // What a row says where there is no package to name: the entry itself is what you use.
-const ITSELF: Record<string, string> = { javaagent: 'Part of the Java agent', github: 'This project', web: 'This project' };
+const ITSELF: Record<string, string> = { github: 'This project', web: 'This project' };
+const JAVA_AGENT = 'https://opentelemetry.io/docs/zero-code/java/agent/';
 
 /**
  * One row of an entry: what to install, and where each link goes. A package's ecosystem is
@@ -49,6 +50,10 @@ const ITSELF: Record<string, string> = { javaagent: 'Part of the Java agent', gi
  */
 export function rowOf(e: EntryLike, o: { package?: Id; tier?: string; repo?: string; docs?: string }) {
   const repo = o.repo ?? (o.package ? undefined : repoFromId(e.instruments));
+  // A module of the Java agent is not something to install: the agent is. The module is where its source is.
+  if (typeOf(o.package ?? e.instruments) === 'javaagent') {
+    return { label: 'OpenTelemetry Java agent', isPackage: false, type: o.package ? `module ${nameOf(o.package)}` : undefined, href: JAVA_AGENT, docs: o.docs, source: repo };
+  }
   const href = o.package ? (pageOf(o.package) ?? repo) : undefined;
   return {
     label: o.package ? nameOf(o.package) : o.tier === 'native' ? 'Built in' : (ITSELF[typeOf(e.instruments)] ?? 'This package'),

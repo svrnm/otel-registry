@@ -90,7 +90,8 @@ export function parseQuery(text: string, also: Also = {}): Filters {
   const rest: string[] = [];
   for (const token of text.split(/\s+/).filter(Boolean)) {
     const q = qualifierOf(token, also);
-    if (!q) rest.push(token);
+    // A licence is a word to search for: "licence:mit" asks for the same as "mit".
+    if (!q) rest.push(token.replace(/^licen[cs]e:(?=.)/i, ''));
     else for (const { value } of q.parts) if (value && !found[q.key].includes(value)) found[q.key].push(value);
   }
   return { ...(rest.length ? { s: rest.join(' ') } : {}), ...Object.fromEntries(KEYS.filter((k) => found[k].length).map((k) => [k, found[k].join(',')])) };
@@ -122,6 +123,17 @@ export function formatQuery(f: Filters): string {
   return [f.s, ...KEYS.map(qualifier)].filter(Boolean).join(' ');
 }
 
+/** A link is read the way typing is: values are matched by any spelling, and one that names nothing filters nothing. */
+export const fromUrl = (search: string, also: Also = {}): Filters => parseQuery(formatQuery(readParams(search)), also);
+
+const ELSEWHERE = ['collector', 'exporter', 'exporters', 'receiver', 'receivers', 'processor', 'processors', 'extension', 'extensions', 'connector', 'connectors', 'propagator', 'propagators', 'sampler', 'samplers', 'sdk', 'sdks'];
+/** Whether a link from the old registry, or what was typed, asks for something that is not instrumentation. */
+export function outOfScope(search: string, query: string): boolean {
+  const p = new URLSearchParams(search);
+  const component = p.get('component');
+  return (!!component && !['all', 'instrumentation'].includes(component)) || p.get('language') === 'collector' || query.toLowerCase().split(/\s+/).some((w) => ELSEWHERE.includes(w));
+}
+
 /** What a click on a filter option does to that filter: adds the value, takes it away again, or clears it. */
 export function toggle(current: string | undefined, value: string): string | undefined {
   if (value === 'all') return undefined;
@@ -134,11 +146,13 @@ interface SearchEntry {
   name?: string;
   language?: string;
   cncf?: string;
+  /** What the package says about itself in its registry. Searched, not shown. */
+  about?: string;
   options: { package?: Id; tier?: string; repo?: string; license?: string }[];
 }
 
 const SEARCH = {
-  fields: ['name', 'packages', 'owners', 'parts', 'facts'],
+  fields: ['name', 'packages', 'owners', 'parts', 'facts', 'about'],
   searchOptions: { boost: { name: 6, packages: 3, parts: 0.5 } },
 };
 
@@ -165,7 +179,7 @@ function searchDocs(entries: SearchEntry[]) {
       e.cncf && `CNCF ${e.cncf}`,
       ...e.options.flatMap((o) => [o.tier && TIER_NAMES[o.tier], o.license, o.package && typeLabel(o.package)]),
     ];
-    return { id: i, name, packages, owners: e.options.map((o) => ownerOf(o.repo) ?? '').join(' '), facts: facts.filter(Boolean).join(' '), parts: endings(`${name} ${packages}`) };
+    return { id: i, name, packages, owners: e.options.map((o) => ownerOf(o.repo) ?? '').join(' '), facts: facts.filter(Boolean).join(' '), parts: endings(`${name} ${packages}`), about: e.about ?? '' };
   });
 }
 
@@ -177,24 +191,25 @@ export function createSearch(entries: SearchEntry[]): (query: string) => number[
   // An entry called exactly what was typed comes first: "redis" before "go-redis" and "ioredis".
   const called = docs.map((d) => [d.name.toLowerCase(), d.name.toLowerCase().split(/[/:]/).pop()!]);
   return (query) => {
-    const terms = words(query);
+    // C++ and .NET are spelt with characters that otherwise only separate words.
+    const terms = words(query.replace(/c\+\+/gi, 'cpp').replace(/c#|(?<![\w.])\.net\b/gi, 'dotnet'));
     if (!terms.length) return [];
     const exact = (i: number) => (called[i].includes(query.trim().toLowerCase()) || terms.some((t) => called[i].includes(t)) ? 1 : 0);
-    // Every word has to match somewhere. In a name it may be the start of a word, the end of
-    // one, or one typo away if it is long enough ("mit" is one edit from "git" and "kit").
-    // A fact such as a language or a licence has to be the word itself: "java" is not JavaScript.
-    const word = (t: string) => ({
+    // Every word has to match somewhere. In a name, or in what a package says about itself, it
+    // may be the start of a word; in a name also the end of one. A fact such as a language or a
+    // licence has to be the word itself: "java" is not JavaScript.
+    const word = (t: string, typo: boolean) => ({
       combineWith: 'OR' as const,
       queries: [
-        { queries: [t], fields: ['name', 'packages', 'owners'], prefix: true, fuzzy: t.length > 4 ? 0.2 : false },
-        { queries: [t], fields: ['parts'], prefix: true },
+        { queries: [t], fields: ['name', 'packages', 'owners'], prefix: true, fuzzy: typo && t.length > 4 ? 0.2 : false },
+        { queries: [t], fields: ['parts', 'about'], prefix: true },
         { queries: [t], fields: ['facts'] },
       ],
     });
-    return index
-      .search({ combineWith: 'AND', queries: terms.map(word) })
-      .map((r) => r.id as number)
-      .sort((a, b) => exact(b) - exact(a));
+    const run = (typo: boolean) => index.search({ combineWith: 'AND', queries: terms.map((t) => word(t, typo)) }).map((r) => r.id as number);
+    // A typo is forgiven only when nothing matches as typed: "nextjs" must not bring up NestJS.
+    const hits = run(false);
+    return (hits.length ? hits : run(true)).sort((a, b) => exact(b) - exact(a));
   };
 }
 
@@ -228,21 +243,24 @@ function init() {
   const also: Also = Object.fromEntries(options.map(([key, buttons]) => [key, buttons.map((b) => b.dataset.value!).filter((v) => v !== 'all')]));
   // The search box is the one place that says what is being shown: the words, and every
   // filter as a qualifier. The rail writes into it, and typing into it presses the rail.
-  const fromUrl = readParams(location.search);
-  const filters: Filters = { ...fromUrl, ...parseQuery(fromUrl.s ?? '', also) };
+  const filters: Filters = fromUrl(location.search, also);
+  // A link from the old registry may ask for what is not listed here; say so until the reader moves on.
+  let cameForSomethingElse = outOfScope(location.search, '');
+  const elsewhere = document.getElementById('elsewhere')!;
+  const title = document.title;
   // An input cannot colour part of its text, so a copy of it sits underneath and the input's
   // own text is made see-through. The class is set here: without this script, typing stays visible.
   const mirror = document.getElementById('search-mirror')!;
   const paint = () => {
     mirror.replaceChildren(...pieces(input.value, also).map((p) => (p.filters ? Object.assign(document.createElement('span'), { className: 'q', textContent: p.text }) : p.text)));
-    mirror.scrollLeft = input.scrollLeft;
+    mirror.parentElement!.scrollLeft = input.scrollLeft;
   };
   const write = (text: string) => {
     input.value = text;
     paint();
   };
   document.getElementById('searchForm')!.classList.add('search--live');
-  input.addEventListener('scroll', () => (mirror.scrollLeft = input.scrollLeft));
+  input.addEventListener('scroll', () => (mirror.parentElement!.scrollLeft = input.scrollLeft));
 
   let search: ((query: string) => number[]) | undefined;
 
@@ -276,6 +294,8 @@ function init() {
     reset.hidden = !active;
     table.hidden = shown === 0;
     empty.hidden = shown > 0;
+    elsewhere.hidden = !(shown === 0 || cameForSomethingElse || outOfScope('', filters.s ?? ''));
+    document.title = filters.s ? `${filters.s} - ${title}` : title;
     // A language that is folded away must not filter unseen: unfold as soon as one of them is picked.
     const folded = document.querySelector<HTMLDetailsElement>('#languageFilter details');
     if (folded && picked(filters.language).some((v) => folded.querySelector(`[data-value="${CSS.escape(v)}"]`))) folded.open = true;
@@ -291,13 +311,14 @@ function init() {
     }
 
     const params = new URLSearchParams(Object.entries(filters).filter(([, v]) => v) as [string, string][]);
-    history.replaceState(null, '', params.size ? `?${params}` : location.pathname);
+    history.replaceState(null, '', (params.size ? `?${params}` : location.pathname) + location.hash);
   }
 
   for (const key of KEYS) {
     document.getElementById(`${key}Filter`)!.addEventListener('click', async (ev) => {
       const item = (ev.target as HTMLElement).closest<HTMLElement>('[data-value]');
       if (!item) return;
+      cameForSomethingElse = false;
       filters[key] = toggle(filters[key], item.dataset.value!);
       write(formatQuery(filters));
       await apply();
@@ -309,6 +330,7 @@ function init() {
   let timer: number | undefined;
   write(formatQuery(filters));
   const typed = () => {
+    cameForSomethingElse = false;
     const now = parseQuery(input.value, also);
     for (const k of ['s', ...KEYS] as const) filters[k] = now[k];
     apply();

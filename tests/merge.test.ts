@@ -101,3 +101,15 @@ test('an OpenTelemetry repository says its language in its name, which beats wha
   const facts = new Map([['open-telemetry/opentelemetry-cpp-contrib', { exists: true, archived: false, owner: 'open-telemetry', language: 'Python' }]]);
   assert.deepEqual(buildRegistry([module, android], noLookup, noCncf, [], facts).map((e) => e.language), ['kotlin', 'cpp']);
 });
+
+test('an entry carries what its package says about itself, from its registry or from GitHub', () => {
+  const pg = item('npm:x-pg', { instruments: 'npm:pg' });
+  const k8s = item('github:kubernetes/kubernetes', { instruments: 'github:kubernetes/kubernetes', self: true, how: 'itself', tier: 'native' });
+  const express = item('npm:x-express', { instruments: 'npm:express' });
+  const l = lookup({ 'npm:pg': { exists: true, about: 'PostgreSQL client' } });
+  // What only OpenTelemetry's own instrumentation instruments is asked separately; no answer there costs only the words.
+  const more = lookup({ 'npm:express': { exists: true, about: 'Fast, unopinionated, minimalist web framework' } });
+  const facts = new Map([['kubernetes/kubernetes', { exists: true, archived: false, owner: 'kubernetes', description: 'Production-Grade Container Scheduling and Management' }]]);
+  const by = Object.fromEntries(buildRegistry([pg, k8s, express], l, noCncf, [], facts, more).map((e) => [e.instruments, e.about]));
+  assert.deepEqual(by, { 'npm:pg': 'PostgreSQL client', 'github:kubernetes/kubernetes': 'Production-Grade Container Scheduling and Management', 'npm:express': 'Fast, unopinionated, minimalist web framework' });
+});

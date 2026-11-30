@@ -32,7 +32,7 @@ const parts = (id: string) => id.split(/(?<=[/.:])/);
         {i === 0 && (
           <th scope="rowgroup" rowspan={entry.options.length} class="c-name">
             {home ? (
-              <a class="name" href={home} target="_blank" rel="noopener">{parts(name).map((p) => <Fragment>{p}<wbr /></Fragment>)}</a>
+              <a class="name" href={home} target="_blank" rel="noopener" aria-label={name}>{parts(name).map((p) => <Fragment>{p}<wbr /></Fragment>)}</a>
             ) : (
               <span class="name">{name}</span>
             )}
@@ -46,7 +46,9 @@ const parts = (id: string) => id.split(/(?<=[/.:])/);
         )}
         <td class="c-pkg">
           {row.isPackage ? (
-            <a class="pkg" href={row.href} target="_blank" rel="noopener">{parts(row.label).map((p) => <Fragment>{p}<wbr /></Fragment>)}</a>
+            <a class="pkg" href={row.href} target="_blank" rel="noopener" aria-label={row.label}>{parts(row.label).map((p) => <Fragment>{p}<wbr /></Fragment>)}</a>
+          ) : row.href ? (
+            <a class="what" href={row.href} target="_blank" rel="noopener">{row.label}</a>
           ) : (
             row.label
           )}
@@ -54,9 +56,9 @@ const parts = (id: string) => id.split(/(?<=[/.:])/);
           {(o.license || row.docs || row.source) && (
             <span class="sub">
               {o.license && <span>{o.license}</span>}
-              {row.docs && <a href={row.docs} target="_blank" rel="noopener" aria-label={`Documentation for ${name}`}>Docs</a>}
+              {row.docs && <a href={row.docs} target="_blank" rel="noopener" aria-label={`Docs for ${name}`}>Docs</a>}
               {row.source && (
-                <a href={row.source} target="_blank" rel="noopener" aria-label={`Source code of ${row.isPackage ? row.label : name}`}>Source</a>
+                <a href={row.source} target="_blank" rel="noopener" aria-label={`Source of ${row.isPackage ? row.label : name}`}>Source</a>
               )}
             </span>
           )}

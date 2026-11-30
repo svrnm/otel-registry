@@ -51,11 +51,15 @@ const TIER_MEANS: Record<string, string> = {
       </symbol>
     </svg>
 
+    <a class="skip" href="#results">Skip to the results</a>
     <header class="topbar">
       <div class="wrap">
         <span class="topbar__brand">Registry</span>
         <span class="topbar__tag">Prototype</span>
-        <a href={REPO}>Source on GitHub</a>
+        <nav aria-label="Site">
+          <a href="#add">Add or fix a record</a>
+          <a href={REPO}>Source on GitHub</a>
+        </nav>
       </div>
     </header>
     <div class="notice" role="note">
@@ -71,13 +75,13 @@ const TIER_MEANS: Record<string, string> = {
         <p>Find out how to get OpenTelemetry telemetry from the libraries and applications you run.</p>
         <form class="search" id="searchForm" role="search">
           <label class="visually-hidden" for="input-s">Search the registry</label>
-          <div class="search__mirror" id="search-mirror" aria-hidden="true"></div>
+          <div class="search__mirror" aria-hidden="true"><span id="search-mirror"></span></div>
           <svg aria-hidden="true"><use href="#i-search"></use></svg>
           <input id="input-s" type="search" name="s" placeholder={`Search ${entries.length} libraries and applications`} autocomplete="off" spellcheck="false" />
           <kbd title="Press / to search">/</kbd>
         </form>
         <p class="search__hint">
-          Search by name, package, licence or anything else in the table. Filters you pick appear here as words such as{' '}
+          Search by name, package, language, licence or kind of support. Filters you pick appear here as words such as{' '}
           <code class="q">language:python</code> or <code class="q">language:java,python</code>, and can be typed the same way. A filter
           that is understood is coloured. Try
           {['redis', 'kafka language:python', 'native cncf'].map((q, i, all) => (
@@ -121,7 +125,7 @@ const TIER_MEANS: Record<string, string> = {
                 </li>
               ))}
             </ul>
-            <p>Where there is more than one, they are listed in this order.</p>
+            <p>Where there is more than one, they are listed in this order. <a href="#about">What these mean</a></p>
           </section>
           <section class="facet">
             <h2>Kind</h2>
@@ -134,11 +138,16 @@ const TIER_MEANS: Record<string, string> = {
           </section>
         </aside>
 
-        <section class="results" aria-label="Results">
+        <section class="results" id="results" aria-label="Results" tabindex="-1">
           <div class="results__bar">
             <p id="result-count" aria-live="polite">{entries.length} entries</p>
             <button type="button" class="linklike" id="reset" hidden>Clear search and filters</button>
           </div>
+          <p class="elsewhere" id="elsewhere" hidden>
+            Looking for a Collector component, an exporter or an SDK? This registry lists instrumentation only. Collector components are
+            in the <a href="https://explorer.opentelemetry.io/collector/components">Ecosystem Explorer</a>; SDKs and exporters are in
+            the <a href="https://opentelemetry.io/docs/languages/">documentation for each language</a>.
+          </p>
           <div class="table" id="results-table">
             <table id="registry-list" data-source={`${base}registry.json`}>
               <caption class="visually-hidden">Libraries and applications, and what gives you OpenTelemetry telemetry from each</caption>

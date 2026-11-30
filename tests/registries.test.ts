@@ -148,3 +148,13 @@ test('nuget: an unlisted preview on top of a listed release does not make the pa
   assert.equal(parsePackage('nuget', page(entry('1.9.0', { deprecation: { reasons: ['Legacy'] } }), entry('2.0.0-alpha.1', { listed: false }))).deprecated, true);
   assert.equal(parsePackage('nuget', page(entry('1.0.0', { listed: false }), entry('1.1.0', { listed: false }))).deprecated, true);
 });
+
+test('what a package says about itself is kept, as words to search by', () => {
+  assert.equal(parsePackage('npm', { description: 'PostgreSQL client - pure javascript & libpq', keywords: ['database', 'postgres', 'rdbms'] }).about, 'PostgreSQL client - pure javascript & libpq database postgres rdbms');
+  assert.equal(parsePackage('pypi', { info: { summary: 'Python client for Redis', keywords: 'Redis, key-value store' } }).about, 'Python client for Redis Redis, key-value store');
+  assert.equal(parsePackage('gem', { info: 'A Ruby client\nfor Redis' }).about, 'A Ruby client for Redis');
+  assert.equal(parsePackage('crates', { crate: { description: 'Web framework', keywords: ['http', 'web'] } }).about, 'Web framework http web');
+  // Long texts are cut: these are search words, not documentation.
+  assert.equal(parsePackage('npm', { description: 'x'.repeat(500) }).about!.length, 240);
+  assert.equal(parsePackage('npm', {}).about, undefined);
+});

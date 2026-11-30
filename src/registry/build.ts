@@ -78,7 +78,11 @@ try {
   const links = offline ? new Map<string, LinkStatus>() : await checkLinks(linksToCheck(items));
 
   const findings = runChecks(items, new Set(explorer.map((e) => e.id)), lookup, facts, links);
-  const registry = buildRegistry(items, lookup, cncf, findings, facts);
+  // What only OpenTelemetry's own instrumentation instruments is asked for one thing: what the
+  // package says about itself, as words to search by. No answer here costs only those words.
+  const SAYS = ['npm', 'pypi', 'gem', 'nuget', 'crates', 'hex', 'packagist'];
+  const more = await ask([...new Set(explorer.flatMap((e) => (e.instruments && !lookup.has(e.instruments) && SAYS.includes(e.instruments.split(':')[0]) ? [e.instruments] : [])))]);
+  const registry = buildRegistry(items, lookup, cncf, findings, facts, more);
   // Explorer items that do not say what they instrument; each shows as its own entry until mapped in data/explorer.yml.
   const unmapped = explorer.filter((e) => !e.instruments).map((e) => e.id);
   // How each hand-written record was read, so a wrong reading is visible in a pull request.

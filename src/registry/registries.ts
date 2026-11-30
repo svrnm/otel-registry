@@ -10,6 +10,8 @@ export interface PackageInfo {
   license?: string;
   deprecated?: boolean;
   declares?: Id[];
+  /** Its own description and keywords, as one line. Words to search by; never shown, never checked. */
+  about?: string;
 }
 /** 'unknown' means the registry gave no answer. A build does not go on with one: see unanswered(). */
 export type Lookup = Map<Id, PackageInfo | 'unknown'>;
@@ -29,6 +31,9 @@ const NOT_OWNERS = ['sponsors', 'orgs', 'users', 'apps', 'marketplace', 'topics'
 const repoAmong = (links: [string, string][]) =>
   [/source|repo|code|github/i, /home|project/i].flatMap((wanted) => links.filter(([k]) => wanted.test(k))).map(([, v]) => toGithub(v)).find(Boolean);
 
+const said = (...texts: unknown[]) =>
+  texts.flat().filter((t): t is string => typeof t === 'string' && !!t.trim()).join(' ').replace(/\s+/g, ' ').trim().slice(0, 240) || undefined;
+
 const first = <T>(xs: T[] | undefined | null): T | undefined => (Array.isArray(xs) ? xs[0] : undefined);
 const pypiName = (requirement: string) => requirement.split(/[\s<>=!~;\[(]/)[0].toLowerCase().replace(/[._-]+/g, '-');
 const clean = (info: PackageInfo): PackageInfo => Object.fromEntries(Object.entries(info).filter(([, v]) => v !== undefined && v !== false && v !== '' && !(Array.isArray(v) && !v.length))) as PackageInfo;
@@ -37,24 +42,24 @@ const PARSERS: Record<string, (j: any) => PackageInfo> = {
   npm: (j) => {
     const repo = toGithub(typeof j.repository === 'string' ? j.repository : j.repository?.url);
     const dir = j.repository?.directory;
-    return { exists: true, repo: repo && dir ? `${repo}/tree/HEAD/${dir}` : repo, license: typeof j.license === 'string' ? j.license : undefined, deprecated: !!j.deprecated };
+    return { exists: true, repo: repo && dir ? `${repo}/tree/HEAD/${dir}` : repo, license: typeof j.license === 'string' ? j.license : undefined, deprecated: !!j.deprecated, about: said(j.description, j.keywords) };
   },
   pypi: (j) => {
     const i = j.info ?? {};
     const preferred = repoAmong(Object.entries((i.project_urls ?? {}) as Record<string, string>));
     const license = i.license_expression || (typeof i.license === 'string' && i.license.length < 40 ? i.license : undefined);
     const declares = ((i.requires_dist ?? []) as string[]).filter((r) => /extra\s*==\s*['"]instruments['"]/.test(r)).map((r) => `pypi:${pypiName(r)}` as Id);
-    return { exists: true, repo: preferred ?? toGithub(i.home_page), license: license || undefined, deprecated: i.yanked === true, declares: [...new Set(declares)] };
+    return { exists: true, repo: preferred ?? toGithub(i.home_page), license: license || undefined, deprecated: i.yanked === true, declares: [...new Set(declares)], about: said(i.summary, i.keywords) };
   },
-  gem: (j) => ({ exists: true, repo: toGithub(j.source_code_uri) ?? toGithub(j.homepage_uri), license: first<string>(j.licenses) }),
+  gem: (j) => ({ exists: true, repo: toGithub(j.source_code_uri) ?? toGithub(j.homepage_uri), license: first<string>(j.licenses), about: said(j.info) }),
   hex: (j) => {
     const repo = repoAmong(Object.entries((j.meta?.links ?? {}) as Record<string, string>));
-    return { exists: true, repo, license: first<string>(j.meta?.licenses), deprecated: !!j.retirements && Object.keys(j.retirements).length > 0 && !j.latest_stable_version };
+    return { exists: true, repo, license: first<string>(j.meta?.licenses), deprecated: !!j.retirements && Object.keys(j.retirements).length > 0 && !j.latest_stable_version, about: said(j.meta?.description) };
   },
-  crates: (j) => ({ exists: true, repo: toGithub(j.crate?.repository), license: first<any>(j.versions)?.license }),
+  crates: (j) => ({ exists: true, repo: toGithub(j.crate?.repository), license: first<any>(j.versions)?.license, about: said(j.crate?.description, j.crate?.keywords) }),
   packagist: (j) => {
     const p = first<any>(Object.values(j.packages ?? {})[0] as any[]) ?? {};
-    return { exists: true, repo: toGithub(p.source?.url), license: first<string>(p.license), deprecated: !!p.abandoned };
+    return { exists: true, repo: toGithub(p.source?.url), license: first<string>(p.license), deprecated: !!p.abandoned, about: said(p.description, p.keywords) };
   },
   nuget: (j) => {
     // The newest version that is listed speaks for the package: an unlisted preview on top of
@@ -62,7 +67,7 @@ const PARSERS: Record<string, (j: any) => PackageInfo> = {
     const all: any[] = (j.items?.[j.items.length - 1]?.items ?? []).map((i: any) => i.catalogEntry ?? {});
     const e = all.findLast((v) => v.listed !== false);
     const any = e ?? all.at(-1) ?? {};
-    return { exists: true, repo: toGithub(any.projectUrl), license: any.licenseExpression || undefined, deprecated: !e || !!e.deprecation };
+    return { exists: true, repo: toGithub(any.projectUrl), license: any.licenseExpression || undefined, deprecated: !e || !!e.deprecation, about: said(any.description, any.tags) };
   },
 };
 
