@@ -90,16 +90,24 @@ const TIER_MEANS: Record<string, string> = {
         <aside class="facets" aria-label="Filters">
           <section class="facet">
             <h2>Language</h2>
-            <ul id="languageFilter">
-              <li><button type="button" data-value="all" aria-pressed="true">All <span class="n">{entries.length}</span></button></li>
-              {languages.map((l) => (
-                <li><button type="button" data-value={l} aria-pressed="false">{languageName(l)} <span class="n">{perLanguage[l]}</span></button></li>
-              ))}
-              {otherLanguages.length > 0 && <li class="facet__sub">Without an official implementation</li>}
-              {otherLanguages.map((l) => (
-                <li><button type="button" data-value={l} aria-pressed="false">{languageName(l)} <span class="n">{perLanguage[l]}</span></button></li>
-              ))}
-            </ul>
+            <div id="languageFilter">
+              <ul>
+                <li><button type="button" data-value="all" aria-pressed="true">All <span class="n">{entries.length}</span></button></li>
+                {languages.map((l) => (
+                  <li><button type="button" data-value={l} aria-pressed="false">{languageName(l)} <span class="n">{perLanguage[l]}</span></button></li>
+                ))}
+              </ul>
+              {otherLanguages.length > 0 && (
+                <details class="facet__more">
+                  <summary>Without an official implementation</summary>
+                  <ul>
+                    {otherLanguages.map((l) => (
+                      <li><button type="button" data-value={l} aria-pressed="false">{languageName(l)} <span class="n">{perLanguage[l]}</span></button></li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </div>
           </section>
           <section class="facet">
             <h2>Support</h2>

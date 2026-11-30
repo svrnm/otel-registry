@@ -175,7 +175,8 @@ is a record whose `instruments` is that language: `language:perl`. The entry is
 then the language, and the implementations are the ways to get telemetry from
 it. opentelemetry.io's "Other languages" page sends readers to the registry
 for exactly these. Official implementations stay out, as core packages do.
-The page lists documented languages first and the others beneath.
+The page lists documented languages first. The others are folded away
+beneath them, and unfold when one of them is picked, typed or linked to.
 
 ### Explorer items
 

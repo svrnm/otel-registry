@@ -276,6 +276,9 @@ function init() {
     reset.hidden = !active;
     table.hidden = shown === 0;
     empty.hidden = shown > 0;
+    // A language that is folded away must not filter unseen: unfold as soon as one of them is picked.
+    const folded = document.querySelector<HTMLDetailsElement>('#languageFilter details');
+    if (folded && picked(filters.language).some((v) => folded.querySelector(`[data-value="${CSS.escape(v)}"]`))) folded.open = true;
     // Each option says how many entries it would show for what has been typed and picked.
     for (const [key, buttons] of options) {
       for (const button of buttons) {

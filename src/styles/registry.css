@@ -390,13 +390,27 @@ a {
   font-variant-numeric: tabular-nums;
 }
 
-/* A line and a label between the documented languages and the rest. */
-.facet__sub {
-  margin: 0.5rem 0.625rem 0.25rem;
-  padding-top: 0.5rem;
+/* The languages without an official implementation: folded away until asked for, or until one is picked. */
+.facet__more {
+  margin-top: 0.5rem;
+  padding-top: 0.375rem;
   border-top: 1px solid var(--line);
+}
+
+.facet__more summary {
+  padding: 0.25rem 0.625rem;
+  border-radius: 0.375rem;
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.facet__more summary:hover {
+  color: var(--ink);
+}
+
+.facet__more[open] summary {
+  margin-bottom: 0.125rem;
 }
 
 .facet p {
@@ -444,14 +458,8 @@ a {
     box-shadow: inset 0 0 0 2px var(--otel-blue);
   }
 
-  .facet__sub {
-    flex: none;
-    align-self: center;
-    margin: 0 0.25rem 0 0.5rem;
-    padding: 0 0 0 0.75rem;
-    border-top: 0;
-    border-left: 1px solid var(--line);
-    white-space: nowrap;
+  .facet__more summary {
+    padding-inline: 0;
   }
 
   /* As chips, the ring says what is ticked. */
