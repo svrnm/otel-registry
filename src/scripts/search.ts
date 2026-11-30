@@ -60,6 +60,13 @@ function valueOf(values: Record<string, string[]>, typed: string): string | unde
   return typed && starting.length === 1 ? starting[0] : undefined;
 }
 
+/** A typed word that is a qualifier: which filter, and which value if it names one. */
+function qualifierOf(token: string): { key: (typeof KEYS)[number]; value?: string } | undefined {
+  const [, name, typed] = /^([a-z]+):(.*)$/i.exec(token) ?? [];
+  const key = name && KEYS.find((k) => QUALIFIERS[k].names.includes(name.toLowerCase()));
+  return key ? { key, value: valueOf(QUALIFIERS[key].values, typed.toLowerCase()) } : undefined;
+}
+
 /**
  * Reads what is in the search box: the words to search for, and the filters typed as
  * qualifiers. A qualifier that is unfinished or names nothing is left out of both, so the
@@ -70,12 +77,16 @@ export function parseQuery(text: string): Filters {
   const out: Filters = {};
   const rest: string[] = [];
   for (const token of text.split(/\s+/).filter(Boolean)) {
-    const [, name, typed] = /^([a-z]+):(.*)$/i.exec(token) ?? [];
-    const key = name && KEYS.find((k) => QUALIFIERS[k].names.includes(name.toLowerCase()));
-    if (!key) rest.push(token);
-    else if (valueOf(QUALIFIERS[key].values, typed.toLowerCase())) out[key] = valueOf(QUALIFIERS[key].values, typed.toLowerCase());
+    const q = qualifierOf(token);
+    if (!q) rest.push(token);
+    else if (q.value) out[q.key] = q.value;
   }
   return { ...(rest.length ? { s: rest.join(' ') } : {}), ...out };
+}
+
+/** The box's text cut into words and gaps, each word marked if it is a qualifier that filters. */
+export function pieces(text: string): { text: string; filters: boolean }[] {
+  return text.split(/(\s+)/).filter(Boolean).map((t) => ({ text: t, filters: !!qualifierOf(t)?.value }));
 }
 
 /** The same thing the other way round: what the search box says for these filters. */
@@ -180,6 +191,20 @@ function init() {
   // filter as a qualifier. The rail writes into it, and typing into it presses the rail.
   const fromUrl = readParams(location.search);
   const filters: Filters = { ...fromUrl, ...parseQuery(fromUrl.s ?? '') };
+  // An input cannot colour part of its text, so a copy of it sits underneath and the input's
+  // own text is made see-through. The class is set here: without this script, typing stays visible.
+  const mirror = document.getElementById('search-mirror')!;
+  const paint = () => {
+    mirror.replaceChildren(...pieces(input.value).map((p) => (p.filters ? Object.assign(document.createElement('span'), { className: 'q', textContent: p.text }) : p.text)));
+    mirror.scrollLeft = input.scrollLeft;
+  };
+  const write = (text: string) => {
+    input.value = text;
+    paint();
+  };
+  document.getElementById('searchForm')!.classList.add('search--live');
+  input.addEventListener('scroll', () => (mirror.scrollLeft = input.scrollLeft));
+
   const options = KEYS.map((key) => [key, [...document.querySelectorAll<HTMLElement>(`#${key}Filter [data-value]`)]] as const);
   let search: ((query: string) => number[]) | undefined;
 
@@ -232,7 +257,7 @@ function init() {
       const item = (ev.target as HTMLElement).closest<HTMLElement>('[data-value]');
       if (!item) return;
       filters[key] = item.dataset.value === 'all' ? undefined : item.dataset.value;
-      input.value = formatQuery(filters);
+      write(formatQuery(filters));
       await apply();
       // The rail stays in view while the list scrolls, so bring a filtered list back to its top.
       if (table.getBoundingClientRect().top < 0) table.scrollIntoView();
@@ -240,13 +265,14 @@ function init() {
   }
 
   let timer: number | undefined;
-  input.value = formatQuery(filters);
+  write(formatQuery(filters));
   const typed = () => {
     const now = parseQuery(input.value);
     for (const k of ['s', ...KEYS] as const) filters[k] = now[k];
     apply();
   };
   input.addEventListener('input', () => {
+    paint();
     clearTimeout(timer);
     timer = window.setTimeout(typed, 120);
   });
@@ -259,7 +285,7 @@ function init() {
   });
   for (const example of document.querySelectorAll<HTMLElement>('[data-example]')) {
     example.addEventListener('click', () => {
-      input.value = example.dataset.example!;
+      write(example.dataset.example!);
       typed();
       input.focus();
     });
@@ -269,7 +295,7 @@ function init() {
     typed();
   });
   const clear = () => {
-    input.value = '';
+    write('');
     for (const k of ['s', ...KEYS] as const) filters[k] = undefined;
     apply();
   };

@@ -237,6 +237,57 @@ a {
   border-radius: 0.625rem;
 }
 
+/*
+ * Colouring the filters typed into the box. An input cannot style part of its text, so once
+ * the script runs, the input's text is see-through and an exact copy underneath is coloured.
+ * The copy covers the input's text area and nothing else, and scrolls with it. These rules
+ * come after the input's own so that they win.
+ */
+.search__mirror {
+  display: none;
+}
+
+.search--live {
+  border-radius: 0.625rem;
+  background: var(--surface);
+}
+
+.search--live .search__mirror {
+  display: block;
+  position: absolute;
+  inset: 1px calc(1rem + 1px) 1px calc(2.875rem + 1px);
+  font-size: 1.0625rem;
+  line-height: calc(3.25rem - 2px);
+  white-space: pre;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.search--live input {
+  position: relative;
+  background: none;
+  color: transparent;
+  caret-color: var(--ink);
+}
+
+.search--live input::selection {
+  background: color-mix(in srgb, var(--otel-blue) 28%, transparent);
+  color: transparent;
+}
+
+/* The browser's own clear button would make the input's text area narrower than the copy. */
+.search--live input::-webkit-search-cancel-button {
+  display: none;
+}
+
+/* A filter that is understood. The tint is a shadow so that it takes no room in the line. */
+.q {
+  border-radius: 0.1875rem;
+  background: color-mix(in srgb, var(--otel-blue) 14%, transparent);
+  box-shadow: 0 0 0 0.0625rem color-mix(in srgb, var(--otel-blue) 14%, transparent);
+  color: var(--link);
+}
+
 /* ---------- Layout: filter rail beside the results ---------- */
 
 .layout {

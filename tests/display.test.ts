@@ -156,3 +156,12 @@ test('every language in the registry can be typed as a qualifier', async () => {
     assert.deepEqual(parseQuery(`language:${language}`), { language }, language);
   }
 });
+
+test('the search box colours a qualifier only when it filters, and keeps every character in place', async () => {
+  const { pieces } = await import('../src/scripts/search.ts');
+  const text = 'redis  language:python language:pyhton kind:app io.grpc:grpc-core ';
+  const got = pieces(text);
+  // The coloured copy sits exactly under what is typed, so nothing may be added or dropped.
+  assert.equal(got.map((p) => p.text).join(''), text);
+  assert.deepEqual(got.filter((p) => p.filters).map((p) => p.text), ['language:python', 'kind:app']);
+});

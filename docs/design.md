@@ -290,7 +290,9 @@ counts beside the results, and the results as one table.
 - **One place says what is shown.** The search box holds the words and every
   filter, written as a qualifier: `language:python`, `support:native`,
   `kind:application`. Picking a filter in the rail writes it into the box, and
-  typing or deleting one in the box presses or releases the rail. The address
+  typing or deleting one in the box presses or releases the rail. A qualifier
+  that filters is coloured in the box; one that is misspelt or unfinished
+  stays plain, which is how a mistake shows. The address
   keeps `?s=`, `?language=`, `?tier=` and `?kind=` as separate parameters, so
   old links work.
 - **No framework:** plain CSS and the system fonts. Search is client-side with
