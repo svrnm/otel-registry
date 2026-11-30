@@ -34,4 +34,6 @@ jobs:
         run: |
           git diff --name-only -z --diff-filter=AM "origin/$BASE_REF...HEAD" -- data \
             | xargs -0 npm run data -- --baseline "$RUNNER_TEMP/marked.md" --changed
-      - run: npx astro build
+      # Runs even when the step above found a problem: the registry file is written either way.
+      - if: ${{ !cancelled() }}
+        run: npx astro build
