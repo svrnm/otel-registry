@@ -1,103 +1,69 @@
-// Turns hand-written files, Explorer items, inferred facts and check findings into the
-// list the page renders: one entry per target, best option first. An entry carries facts
-// only; what can be derived from them (headings, labels, maintainers) is derived where
-// it is shown, see display.ts.
-import { TIERS, effectiveRepo, targetKey } from './targets.ts';
-import type { HandTarget, Tier } from './targets.ts';
-import type { GeneratedTarget } from './explorer.ts';
-import { githubRepo, heading, optionLabel } from './display.ts';
+// Groups instrumentations into the list the page renders: one entry per instrumented thing,
+// best option first. An entry carries facts only; names, labels, languages and links to
+// registry pages follow from the ids and are derived where they are shown.
+import { nameOf, typeOf } from './ids.ts';
+import type { Id } from './ids.ts';
+import { TIERS } from './records.ts';
+import type { Tier } from './records.ts';
+import { OTEL_ORGS, repoOf } from './resolve.ts';
+import type { Instrumentation } from './resolve.ts';
+import type { Lookup } from './registries.ts';
 import { repoKey } from './facts.ts';
-import type { CncfLevel, Facts } from './facts.ts';
+import type { CncfLevel } from './facts.ts';
 import type { Finding } from './checks.ts';
 
 export interface RegistryOption {
+  /** Absent for native support: the option is the entry itself. */
+  package?: Id;
   tier: Tier;
   repo?: string;
   docs?: string;
-  package?: string;
   license?: string;
 }
 
 export interface RegistryEntry {
-  target: string;
+  instruments: Id;
+  /** Only closed products have one; everything else is called by its id. */
   name?: string;
-  language?: string;
-  category?: 'application';
   cncf?: CncfLevel;
   options: RegistryOption[];
 }
 
 const compare = (a: string, b: string) => a.localeCompare(b, 'en', { sensitivity: 'base' });
+/** What an entry sorts under: its name, or its id without type and npm scope marker. */
+const sortKey = (e: RegistryEntry) => e.name ?? nameOf(e.instruments).replace(/^@/, '');
 
-function option(target: string, o: { tier: Tier; repo?: string; docs?: string; package?: string; license?: string }, facts: Facts): RegistryOption {
-  const fact = facts.get(repoKey(effectiveRepo(target, o)) ?? '');
-  const license = o.license ?? (fact && fact !== 'unknown' ? fact.license : undefined);
-  return {
-    tier: o.tier,
-    ...(o.repo ? { repo: o.repo } : {}),
-    ...(o.docs ? { docs: o.docs } : {}),
-    ...(o.package ? { package: o.package } : {}),
-    ...(license ? { license } : {}),
-  };
-}
+export function buildRegistry(items: Instrumentation[], lookup: Lookup, cncf: Map<string, CncfLevel>, findings: Finding[]): RegistryEntry[] {
+  const hidden = new Set(findings.map((f) => f.file));
+  const entries = new Map<Id, RegistryEntry>();
 
-export function buildRegistry(
-  targets: HandTarget[],
-  generated: GeneratedTarget[],
-  facts: Facts,
-  cncf: Map<string, CncfLevel>,
-  findings: Finding[],
-): RegistryEntry[] {
-  const hidden = new Set(findings.map((f) => `${f.file}#${f.option}`));
-  // Keyed by language and target; a written name wins over one taken from the Explorer.
-  const entries = new Map<string, RegistryEntry & { written?: boolean }>();
-  const entryFor = (t: { language?: string; target: string }) => {
-    const key = targetKey(t);
-    if (!entries.has(key)) {
-      const gh = githubRepo(t.target);
+  for (const i of items) {
+    if (i.file && hidden.has(i.file)) continue;
+    let e = entries.get(i.instruments);
+    if (!e) {
+      const key = repoKey(repoOf(lookup, i.instruments));
+      const org = key?.split('/')[0];
       // OpenTelemetry is itself a CNCF project; a badge on its own repositories would say nothing.
-      const level = gh && gh.owner.toLowerCase() !== 'open-telemetry' ? (cncf.get(repoKey(t.target)!) ?? cncf.get(gh.owner.toLowerCase())) : undefined;
-      entries.set(key, {
-        target: t.target,
-        ...(t.language ? { language: t.language } : { category: 'application' as const }),
-        ...(level ? { cncf: level } : {}),
-        options: [],
-      });
+      const level = key && !OTEL_ORGS.includes(org!) ? (cncf.get(key) ?? cncf.get(org!)) : undefined;
+      e = { instruments: i.instruments, ...(level ? { cncf: level } : {}), options: [] };
+      entries.set(i.instruments, e);
     }
-    return entries.get(key)!;
-  };
-
-  for (const g of generated) {
-    const e = entryFor(g);
-    // The heading of a repository is its owner/name; anything else needs a name to show.
-    if (!githubRepo(e.target)?.root && !e.name) e.name = g.name;
-    e.options.push(option(e.target, g.option, facts));
-  }
-  for (const t of targets) {
-    const options = t.options.filter((_, i) => !hidden.has(`${t.file}#${i}`));
-    if (!options.length && !entries.has(targetKey(t))) continue;
-    const e = entryFor(t);
-    if (t.name && !e.written) {
-      e.name = t.name;
-      e.written = true;
-    }
-    e.options.push(...options.map((o) => option(e.target, o, facts)));
+    if (i.name && typeOf(i.instruments) === 'web') e.name = i.name;
+    e.options.push({
+      ...(i.self ? {} : { package: i.id }),
+      tier: i.tier,
+      // A native option lives in the entry itself; its repository follows from the id.
+      ...(i.repo && !i.self ? { repo: i.repo } : {}),
+      ...(i.docs ? { docs: i.docs } : {}),
+      ...(i.license ? { license: i.license } : {}),
+    });
   }
 
-  const result = [...entries.values()].filter((e) => e.options.length);
-  for (const e of result) {
-    delete e.written;
-    e.options.sort((a, b) => TIERS.indexOf(a.tier) - TIERS.indexOf(b.tier) || compare(optionLabel(a), optionLabel(b)));
+  for (const e of entries.values()) {
+    e.options.sort((a, b) => TIERS.indexOf(a.tier) - TIERS.indexOf(b.tier) || compare(a.package ? nameOf(a.package) : '', b.package ? nameOf(b.package) : ''));
   }
-  // Key order is part of the output: target first, options last.
-  return result
-    .map(({ target, name, language, category, cncf: level, options }) => ({
-      target,
-      ...(name ? { name } : {}),
-      ...(language ? { language } : {}),
-      ...(category ? { category } : {}),
-      ...(level ? { cncf: level } : {}),
-      options,
-    }))
-    .sort((a, b) => compare(heading(a), heading(b)) || compare(a.target, b.target));
+  // Key order is part of the output: what is instrumented first, options last.
+  return [...entries.values()]
+    .map(({ instruments, name, cncf: level, options }) => ({ instruments, ...(name ? { name } : {}), ...(level ? { cncf: level } : {}), options }))
+    .sort((a, b) => compare(sortKey(a), sortKey(b)) || compare(a.instruments, b.instruments));
 }
