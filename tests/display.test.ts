@@ -126,3 +126,33 @@ test('a filter option counts what it would show, given the search and the other 
   assert.deepEqual(['all', 'js', 'python'].map((v) => countWith(metas, { language: 'js' }, 'language', v)), [3, 1, 1]);
   assert.deepEqual(['all', 'otel', 'native'].map((v) => countWith(metas, { language: 'js' }, 'tier', v)), [1, 1, 0]);
 });
+
+test('filters can be typed into the search box as qualifiers, and read back out of it', async () => {
+  const { parseQuery, formatQuery } = await import('../src/scripts/search.ts');
+  assert.deepEqual(parseQuery('redis language:python support:native'), { s: 'redis', language: 'python', tier: 'native' });
+  // Shorter names and other spellings of the same thing.
+  assert.deepEqual(parseQuery('lang:js tier:otel kind:apps'), { language: 'js', tier: 'otel', kind: 'application' });
+  assert.deepEqual(parseQuery('Language:JavaScript support:OpenTelemetry'), { language: 'js', tier: 'otel' });
+  // The start of a value is enough once it can only mean one thing; "jav" could be Java or JavaScript.
+  assert.deepEqual(parseQuery('kafka language:pyt'), { s: 'kafka', language: 'python' });
+  assert.deepEqual(parseQuery('kafka language:jav'), { s: 'kafka' });
+  // A qualifier that is not finished yet, or names nothing, filters nothing and is not searched for.
+  assert.deepEqual(parseQuery('kafka language:'), { s: 'kafka' });
+  assert.deepEqual(parseQuery('kafka language:cobol'), { s: 'kafka' });
+  // A colon alone does not make a qualifier: Maven ids and the registry's own ids have one.
+  assert.deepEqual(parseQuery('io.grpc:grpc-core'), { s: 'io.grpc:grpc-core' });
+  assert.deepEqual(parseQuery('npm:express'), { s: 'npm:express' });
+
+  const all = { s: 'redis client', language: 'js', tier: 'otel', kind: 'library' };
+  assert.equal(formatQuery(all), 'redis client language:javascript support:opentelemetry kind:library');
+  assert.deepEqual(parseQuery(formatQuery(all)), all);
+  assert.equal(formatQuery({}), '');
+});
+
+test('every language in the registry can be typed as a qualifier', async () => {
+  const { parseQuery } = await import('../src/scripts/search.ts');
+  const { TYPES } = await import('../src/registry/ids.ts');
+  for (const language of new Set(Object.values(TYPES).map((t) => t.language).filter(Boolean))) {
+    assert.deepEqual(parseQuery(`language:${language}`), { language }, language);
+  }
+});

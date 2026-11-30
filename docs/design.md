@@ -287,6 +287,12 @@ counts beside the results, and the results as one table.
   kind of support or "cncf", so "python kafka" and "native cncf" work. The
   entry called exactly what was typed comes first. The filter counts follow
   the search.
+- **One place says what is shown.** The search box holds the words and every
+  filter, written as a qualifier: `language:python`, `support:native`,
+  `kind:application`. Picking a filter in the rail writes it into the box, and
+  typing or deleting one in the box presses or releases the rail. The address
+  keeps `?s=`, `?language=`, `?tier=` and `?kind=` as separate parameters, so
+  old links work.
 - **No framework:** plain CSS and the system fonts. Search is client-side with
   MiniSearch.
 - `?s=` and `?language=` work as they do today. `?component=` is ignored so old

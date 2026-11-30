@@ -198,6 +198,11 @@ a {
   font-size: 0.875rem;
 }
 
+.search__hint code {
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+}
+
 .search svg {
   position: absolute;
   top: 50%;

@@ -12,6 +12,8 @@ export interface Filters {
   kind?: string;
 }
 
+const KEYS = ['language', 'tier', 'kind'] as const;
+
 const OLD_FLAGS: Record<string, string> = { native: 'native', first_party: 'first-party' };
 
 /** Reads the query string. `component` from the old registry is ignored; old `flag` values map onto tiers. */
@@ -24,6 +26,62 @@ export function readParams(search: string): Filters {
   const tier = get('tier') ?? OLD_FLAGS[get('flag') ?? ''];
   const out: Filters = { s: get('s'), language: get('language'), tier, kind: get('kind') };
   return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== undefined));
+}
+
+// A filter can be typed into the search box as "<name>:<value>". Per filter: the names it
+// goes by, and for each value the ways to write it. The first of each is what the page writes.
+const QUALIFIERS: Record<'language' | 'tier' | 'kind', { names: string[]; values: Record<string, string[]> }> = {
+  language: {
+    names: ['language', 'lang'],
+    values: {
+      java: ['java'],
+      python: ['python', 'py'],
+      js: ['javascript', 'js', 'node', 'nodejs', 'typescript'],
+      ruby: ['ruby', 'rb'],
+      go: ['go', 'golang'],
+      dotnet: ['dotnet', '.net', 'csharp'],
+      php: ['php'],
+      erlang: ['erlang', 'elixir'],
+      rust: ['rust'],
+    },
+  },
+  tier: {
+    names: ['support', 'tier'],
+    values: { native: ['native'], 'first-party': ['first-party', 'firstparty'], otel: ['opentelemetry', 'otel'], 'third-party': ['third-party', 'thirdparty'] },
+  },
+  kind: { names: ['kind'], values: { library: ['library', 'libraries', 'libs'], application: ['application', 'applications', 'apps'] } },
+};
+
+/** The value a typed word stands for: one of its spellings, or the start of one if only one value fits. */
+function valueOf(values: Record<string, string[]>, typed: string): string | undefined {
+  const exact = Object.keys(values).find((v) => values[v].includes(typed));
+  if (exact) return exact;
+  const starting = Object.keys(values).filter((v) => values[v].some((spelling) => spelling.startsWith(typed)));
+  return typed && starting.length === 1 ? starting[0] : undefined;
+}
+
+/**
+ * Reads what is in the search box: the words to search for, and the filters typed as
+ * qualifiers. A qualifier that is unfinished or names nothing is left out of both, so the
+ * list does not empty while one is being typed. Any other word with a colon is just a word:
+ * "io.grpc:grpc-core" is a Maven id.
+ */
+export function parseQuery(text: string): Filters {
+  const out: Filters = {};
+  const rest: string[] = [];
+  for (const token of text.split(/\s+/).filter(Boolean)) {
+    const [, name, typed] = /^([a-z]+):(.*)$/i.exec(token) ?? [];
+    const key = name && KEYS.find((k) => QUALIFIERS[k].names.includes(name.toLowerCase()));
+    if (!key) rest.push(token);
+    else if (valueOf(QUALIFIERS[key].values, typed.toLowerCase())) out[key] = valueOf(QUALIFIERS[key].values, typed.toLowerCase());
+  }
+  return { ...(rest.length ? { s: rest.join(' ') } : {}), ...out };
+}
+
+/** The same thing the other way round: what the search box says for these filters. */
+export function formatQuery(f: Filters): string {
+  const qualifier = (key: (typeof KEYS)[number]) => f[key] && `${QUALIFIERS[key].names[0]}:${QUALIFIERS[key].values[f[key]!]?.[0] ?? f[key]}`;
+  return [f.s, ...KEYS.map(qualifier)].filter(Boolean).join(' ');
 }
 
 interface SearchEntry {
@@ -110,8 +168,6 @@ export function countWith(entries: (Meta & { found: boolean })[], f: Filters, ke
   return entries.filter((e) => e.found && matches(e, with_)).length;
 }
 
-const KEYS = ['language', 'tier', 'kind'] as const;
-
 function init() {
   const list = document.getElementById('registry-list')!;
   const entries = [...list.querySelectorAll<HTMLElement>('.registry-entry')];
@@ -120,7 +176,10 @@ function init() {
   const table = document.getElementById('results-table')!;
   const empty = document.getElementById('no-results')!;
   const reset = document.getElementById('reset')!;
-  const filters = readParams(location.search);
+  // The search box is the one place that says what is being shown: the words, and every
+  // filter as a qualifier. The rail writes into it, and typing into it presses the rail.
+  const fromUrl = readParams(location.search);
+  const filters: Filters = { ...fromUrl, ...parseQuery(fromUrl.s ?? '') };
   const options = KEYS.map((key) => [key, [...document.querySelectorAll<HTMLElement>(`#${key}Filter [data-value]`)]] as const);
   let search: ((query: string) => number[]) | undefined;
 
@@ -173,6 +232,7 @@ function init() {
       const item = (ev.target as HTMLElement).closest<HTMLElement>('[data-value]');
       if (!item) return;
       filters[key] = item.dataset.value === 'all' ? undefined : item.dataset.value;
+      input.value = formatQuery(filters);
       await apply();
       // The rail stays in view while the list scrolls, so bring a filtered list back to its top.
       if (table.getBoundingClientRect().top < 0) table.scrollIntoView();
@@ -180,9 +240,10 @@ function init() {
   }
 
   let timer: number | undefined;
-  input.value = filters.s ?? '';
+  input.value = formatQuery(filters);
   const typed = () => {
-    filters.s = input.value.trim() || undefined;
+    const now = parseQuery(input.value);
+    for (const k of ['s', ...KEYS] as const) filters[k] = now[k];
     apply();
   };
   input.addEventListener('input', () => {
