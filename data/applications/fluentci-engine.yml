@@ -1,4 +1,0 @@
-target: https://github.com/fluentci-io/fluentci-engine
-options:
-  - tier: native
-    docs: https://github.com/fluentci-io/fluentci-engine#-opentelemetry-tracing

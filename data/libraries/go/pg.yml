@@ -1,4 +1,0 @@
-target: https://github.com/go-pg/pg
-options:
-  - tier: first-party
-    repo: https://github.com/go-pg/pg/tree/v10/extra/pgotel

@@ -1,6 +1,0 @@
-target: https://code.claude.com/docs
-name: Claude Code
-options:
-  - tier: native
-    docs: https://code.claude.com/docs/en/monitoring-usage
-    license: proprietary

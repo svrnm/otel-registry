@@ -1,5 +1,0 @@
-target: https://github.com/olgasafonova/mcp-otel-go
-options:
-  - tier: third-party
-    repo: https://github.com/olgasafonova/mcp-otel-go
-    docs: https://pkg.go.dev/github.com/olgasafonova/mcp-otel-go/mcpotel

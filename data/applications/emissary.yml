@@ -1,4 +1,0 @@
-target: https://github.com/emissary-ingress/emissary
-options:
-  - tier: native
-    docs: https://emissary-ingress.dev/docs/3.10/howtos/dist-tracing/

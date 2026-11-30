@@ -1,5 +1,0 @@
-target: https://github.com/krakend/krakend-ce
-options:
-  - tier: first-party
-    repo: https://github.com/krakend/krakend-otel
-    docs: https://www.krakend.io/docs/telemetry/opentelemetry/

@@ -1,4 +1,0 @@
-target: https://github.com/knative/eventing
-options:
-  - tier: native
-    docs: https://knative.dev/docs/eventing/observability/metrics/collecting-metrics/

@@ -1,4 +1,0 @@
-target: https://github.com/elastic/elasticsearch-java
-options:
-  - tier: native
-    docs: https://www.elastic.co/docs/reference/elasticsearch/clients/java/setup/opentelemetry

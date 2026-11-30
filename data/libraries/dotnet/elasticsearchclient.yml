@@ -1,5 +1,0 @@
-target: https://github.com/elastic/elasticsearch-net
-options:
-  - tier: otel
-    repo: https://github.com/open-telemetry/opentelemetry-dotnet-contrib/tree/main/src/OpenTelemetry.Instrumentation.ElasticsearchClient
-    package: nuget:OpenTelemetry.Instrumentation.ElasticsearchClient

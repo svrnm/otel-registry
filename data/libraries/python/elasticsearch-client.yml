@@ -1,4 +1,0 @@
-target: https://github.com/elastic/elasticsearch-py
-options:
-  - tier: native
-    docs: https://www.elastic.co/guide/en/elasticsearch/client/python-api/current/opentelemetry.html

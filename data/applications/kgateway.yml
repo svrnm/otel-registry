@@ -1,4 +1,0 @@
-target: https://github.com/kgateway-dev/kgateway
-options:
-  - tier: native
-    docs: https://kgateway.dev/docs/envoy/latest/observability/otel-stack/

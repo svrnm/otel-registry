@@ -1,4 +1,0 @@
-target: https://github.com/cortexproject/cortex
-options:
-  - tier: native
-    docs: https://cortexmetrics.io/docs/guides/tracing/#opentelemetry

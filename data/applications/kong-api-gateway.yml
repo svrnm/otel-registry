@@ -1,5 +1,0 @@
-target: https://github.com/Kong/kong
-options:
-  - tier: first-party
-    repo: https://github.com/Kong/kong
-    docs: https://docs.konghq.com/hub/kong-inc/opentelemetry/

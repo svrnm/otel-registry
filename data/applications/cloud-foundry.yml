@@ -1,4 +1,0 @@
-target: https://github.com/cloudfoundry/cf-deployment
-options:
-  - tier: native
-    docs: https://github.com/cloudfoundry/cf-deployment/blob/main/operations/experimental/add-otel-collector.yml

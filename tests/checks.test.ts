@@ -86,3 +86,22 @@ test('403, 429, 500 and a network error are unknown, 404 and 410 are dead, 200 i
   const r = await checkLinks([...Object.keys(statuses), 'https://a/throws'], fake as typeof fetch);
   assert.deepEqual(Object.fromEntries(r), { 'https://a/200': 'ok', 'https://a/403': 'unknown', 'https://a/404': 'dead', 'https://a/410': 'dead', 'https://a/429': 'unknown', 'https://a/500': 'unknown', 'https://a/throws': 'unknown' });
 });
+
+test('a repository path that no longer exists is marked', () => {
+  const repo = 'https://github.com/acme/mono/tree/HEAD/packages/x-otel';
+  const byId = item({ id: 'go:github.com/acme/mono/packages/x-otel', file: 'go/github.com/acme/mono/packages/x-otel.yml', repo });
+  const l = lookup({ 'go:github.com/acme/mono/packages/x-otel': { exists: true, repo }, 'npm:x': { exists: true } });
+  const dead = new Map<string, LinkStatus>([[repo, 'dead']]);
+  assert.deepEqual(check(byId, l, facts({ 'acme/mono': ok() }), dead), [[byId.file, 'links']]);
+  assert.deepEqual(linksToCheck([byId, item({ id: 'npm:y', file: 'npm/y.yml', repo })]), [repo]);
+  assert.deepEqual(unknownFiles([byId], l, facts({ 'acme/mono': ok() }), noLinks), [byId.file]);
+});
+
+test('a stale repository path in registry metadata does not hide a package that exists', () => {
+  // The path check is for links that follow from our own ids (GitHub, Go), not for what a registry says.
+  const repo = 'https://github.com/acme/mono/tree/HEAD/packages/x-otel';
+  const dead = new Map<string, LinkStatus>([[repo, 'dead']]);
+  assert.deepEqual(check(item({ repo }), GOOD, facts({ 'acme/mono': ok() }), dead), []);
+  const byId = item({ id: 'github:acme/mono/packages/x-otel', file: 'github/acme/mono/packages/x-otel.yml', repo });
+  assert.deepEqual(check(byId, lookup({ 'npm:x': { exists: true } }), facts({ 'acme/mono': ok() }), dead), [['github/acme/mono/packages/x-otel.yml', 'links']]);
+});

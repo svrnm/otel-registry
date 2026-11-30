@@ -1,5 +1,0 @@
-target: https://github.com/Azure/azure-sdk-for-js
-options:
-  - tier: first-party
-    repo: https://github.com/Azure/azure-sdk-for-js/tree/main/sdk/instrumentation/opentelemetry-instrumentation-azure-sdk
-    package: npm:@azure/opentelemetry-instrumentation-azure-sdk

@@ -1,5 +1,0 @@
-target: https://www.php.net/manual/en/book.pgsql.php
-name: PostgreSQL extension
-options:
-  - tier: otel
-    repo: https://github.com/open-telemetry/opentelemetry-php-contrib/tree/main/src/Instrumentation/PostgreSql

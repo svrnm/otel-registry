@@ -1,5 +1,0 @@
-target: https://github.com/mojolicious/mojo
-options:
-  - tier: third-party
-    repo: https://github.com/jjatria/mojolicious-plugin-opentelemetry
-    license: Artistic-1.0-Perl

@@ -1,4 +1,0 @@
-target: https://github.com/moby/buildkit
-options:
-  - tier: native
-    docs: https://docs.docker.com/build/building/opentelemetry/

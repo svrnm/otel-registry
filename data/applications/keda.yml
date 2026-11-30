@@ -1,4 +1,0 @@
-target: https://github.com/kedacore/keda
-options:
-  - tier: native
-    docs: https://keda.sh/docs/latest/integrations/opentelemetry/

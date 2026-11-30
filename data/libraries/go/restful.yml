@@ -1,4 +1,0 @@
-target: https://github.com/emicklei/go-restful
-options:
-  - tier: otel
-    repo: https://github.com/open-telemetry/opentelemetry-go-contrib/tree/main/instrumentation/github.com/emicklei/go-restful

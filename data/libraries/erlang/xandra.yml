@@ -1,5 +1,0 @@
-target: https://github.com/whatyouhide/xandra
-options:
-  - tier: otel
-    repo: https://github.com/open-telemetry/opentelemetry-erlang-contrib/tree/main/instrumentation/opentelemetry_xandra
-    package: hex:opentelemetry_xandra

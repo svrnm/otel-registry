@@ -1,4 +1,0 @@
-target: https://github.com/mlflow/mlflow
-options:
-  - tier: native
-    docs: https://mlflow.org/docs/latest/llms/tracing/index.html

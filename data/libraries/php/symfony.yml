@@ -1,9 +1,0 @@
-target: https://github.com/symfony/symfony
-options:
-  - tier: otel
-    repo: https://github.com/open-telemetry/opentelemetry-php-contrib/tree/main/src/Instrumentation/Symfony
-    package: packagist:open-telemetry/opentelemetry-auto-symfony
-  - tier: third-party
-    repo: https://github.com/tracewayapp/opentelemetry-symfony-bundle
-    docs: https://github.com/tracewayapp/opentelemetry-symfony-bundle#readme
-    package: packagist:traceway/opentelemetry-symfony

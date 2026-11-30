@@ -1,4 +1,0 @@
-target: https://github.com/goharbor/harbor
-options:
-  - tier: native
-    docs: https://goharbor.io/docs/edge/administration/distributed-tracing/

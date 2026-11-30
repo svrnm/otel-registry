@@ -1,4 +1,0 @@
-target: https://github.com/ibm-messaging/mq-golang
-options:
-  - tier: first-party
-    repo: https://github.com/ibm-messaging/mq-metric-samples/tree/master/cmd/mq_otel

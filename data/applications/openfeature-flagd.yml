@@ -1,4 +1,0 @@
-target: https://github.com/open-feature/flagd
-options:
-  - tier: native
-    docs: https://flagd.dev/reference/monitoring/#opentelemetry

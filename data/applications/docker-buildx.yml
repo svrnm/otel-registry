@@ -1,4 +1,0 @@
-target: https://github.com/docker/buildx
-options:
-  - tier: native
-    docs: https://docs.docker.com/build/building/opentelemetry/

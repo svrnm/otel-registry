@@ -1,6 +1,0 @@
-target: https://github.com/weaviate/weaviate-python-client
-options:
-  - tier: otel
-    repo: https://github.com/open-telemetry/opentelemetry-python-genai/tree/main/instrumentation/opentelemetry-instrumentation-genai-weaviate-client
-  - tier: third-party
-    repo: https://github.com/traceloop/openllmetry/tree/main/packages/opentelemetry-instrumentation-weaviate

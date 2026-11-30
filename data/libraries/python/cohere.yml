@@ -1,4 +1,0 @@
-target: https://github.com/cohere-ai/cohere-python
-options:
-  - tier: third-party
-    repo: https://github.com/traceloop/openllmetry/tree/main/packages/opentelemetry-instrumentation-cohere

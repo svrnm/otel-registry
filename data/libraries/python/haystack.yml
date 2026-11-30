@@ -1,6 +1,0 @@
-target: https://github.com/deepset-ai/haystack
-options:
-  - tier: third-party
-    repo: https://github.com/traceloop/openllmetry/tree/main/packages/opentelemetry-instrumentation-haystack
-  - tier: third-party
-    repo: https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-haystack

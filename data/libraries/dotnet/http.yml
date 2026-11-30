@@ -1,6 +1,0 @@
-target: https://learn.microsoft.com/dotnet/api/system.net.http.httpclient
-name: HttpClient
-options:
-  - tier: native
-    repo: https://github.com/dotnet/runtime
-    docs: https://learn.microsoft.com/dotnet/core/diagnostics/built-in-metrics-system-net

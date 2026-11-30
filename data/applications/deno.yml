@@ -1,4 +1,0 @@
-target: https://github.com/denoland/deno
-options:
-  - tier: native
-    docs: https://docs.deno.com/runtime/fundamentals/open_telemetry/

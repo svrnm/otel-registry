@@ -1,6 +1,0 @@
-target: https://github.com/jmoiron/sqlx
-options:
-  - tier: third-party
-    repo: https://github.com/uptrace/opentelemetry-go-extra/tree/main/otelsqlx
-  - tier: third-party
-    repo: https://github.com/signalfx/splunk-otel-go/tree/main/instrumentation/github.com/jmoiron/sqlx/splunksqlx

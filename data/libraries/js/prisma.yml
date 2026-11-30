@@ -1,5 +1,0 @@
-target: https://github.com/prisma/orm
-options:
-  - tier: first-party
-    repo: https://github.com/prisma/orm/tree/7.9.1/packages/instrumentation
-    package: npm:@prisma/instrumentation

@@ -1,4 +1,0 @@
-target: https://github.com/projectcontour/contour
-options:
-  - tier: native
-    docs: https://projectcontour.io/docs/main/config/tracing/

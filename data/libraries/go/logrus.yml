@@ -1,6 +1,0 @@
-target: https://github.com/sirupsen/logrus
-options:
-  - tier: otel
-    repo: https://github.com/open-telemetry/opentelemetry-go-compile-instrumentation/tree/main/instrumentation/github.com/sirupsen/logrus
-  - tier: third-party
-    repo: https://github.com/uptrace/opentelemetry-go-extra/tree/main/otellogrus

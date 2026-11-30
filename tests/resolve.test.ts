@@ -63,3 +63,9 @@ test('instrumentedIds lists what still has to be looked up after the first pass'
   const l = lookup({ 'npm:a': pkg('x/a'), 'pypi:b': pkg('x/b', { declares: ['pypi:openai'] }), 'nuget:C': pkg() });
   assert.deepEqual(instrumentedIds(files, ex, l), ['npm:express', 'pypi:django', 'pypi:openai']);
 });
+
+test('a written repo wins over what the registry says, and decides the tier', () => {
+  const l = lookup({ 'hex:opentelemetry_broadway': pkg('opentelemetry/typo') });
+  const r = one(rec('hex:opentelemetry_broadway', { instruments: 'hex:broadway', repo: 'https://github.com/open-telemetry/opentelemetry-erlang-contrib/tree/main/instrumentation/opentelemetry_broadway' }), l);
+  assert.deepEqual([r.repo, r.tier], ['https://github.com/open-telemetry/opentelemetry-erlang-contrib/tree/main/instrumentation/opentelemetry_broadway', 'otel']);
+});

@@ -1,4 +1,0 @@
-target: https://github.com/twmb/franz-go
-options:
-  - tier: first-party
-    repo: https://github.com/twmb/franz-go/tree/master/plugin/kotel

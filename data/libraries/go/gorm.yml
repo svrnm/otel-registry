@@ -1,9 +1,0 @@
-target: https://github.com/go-gorm/gorm
-options:
-  - tier: first-party
-    repo: https://github.com/go-gorm/opentelemetry
-    package: go:gorm.io/plugin/opentelemetry
-  - tier: third-party
-    repo: https://github.com/signalfx/splunk-otel-go/tree/main/instrumentation/github.com/jinzhu/gorm/splunkgorm
-  - tier: third-party
-    repo: https://github.com/uptrace/opentelemetry-go-extra/tree/main/otelgorm

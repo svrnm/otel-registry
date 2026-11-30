@@ -16,6 +16,8 @@ export interface FileRecord {
   file: string;
   id: Id;
   instruments?: Id;
+  /** Only when the registry is wrong about where the code lives. */
+  repo?: string;
   docs?: string;
   name?: string;
   tier?: Tier;
@@ -24,6 +26,7 @@ export interface FileRecord {
 
 const schema = z.strictObject({
   instruments: z.string().refine((s) => !!parseId(s), 'must be <type>:<name>, for example npm:express').optional(),
+  repo: z.string().regex(/^https?:\/\/\S+$/, 'must be an http(s) link').optional(),
   docs: z.string().regex(/^https?:\/\/\S+$/, 'must be an http(s) link').optional(),
   name: z.string().min(1).optional(),
   tier: z.enum(TIERS as [Tier, ...Tier[]]).optional(),

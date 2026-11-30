@@ -1,5 +1,0 @@
-target: https://github.com/open-telemetry/opentelemetry-android/tree/main/instrumentation/fragment
-name: Fragment
-options:
-  - tier: otel
-    repo: https://github.com/open-telemetry/opentelemetry-android/tree/main/instrumentation/fragment

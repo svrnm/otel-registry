@@ -1,4 +1,0 @@
-target: https://github.com/Azure/azure-sdk-for-java
-options:
-  - tier: first-party
-    repo: https://github.com/Azure/azure-sdk-for-java/tree/main/sdk/core/azure-core-tracing-opentelemetry

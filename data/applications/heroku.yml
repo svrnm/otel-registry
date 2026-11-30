@@ -1,6 +1,0 @@
-target: https://www.heroku.com/
-name: Heroku
-options:
-  - tier: native
-    docs: https://devcenter.heroku.com/articles/opentelemetry-concepts-and-heroku
-    license: proprietary

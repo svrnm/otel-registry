@@ -1,6 +1,0 @@
-target: https://github.com/run-llama/llama_index
-options:
-  - tier: third-party
-    repo: https://github.com/traceloop/openllmetry/tree/main/packages/opentelemetry-instrumentation-llamaindex
-  - tier: third-party
-    repo: https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-llama-index

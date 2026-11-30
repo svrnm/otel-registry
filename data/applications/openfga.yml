@@ -1,4 +1,0 @@
-target: https://github.com/openfga/openfga
-options:
-  - tier: native
-    docs: https://openfga.dev/docs/getting-started/setup-openfga/configure-openfga#telemetry

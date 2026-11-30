@@ -1,4 +1,0 @@
-target: https://github.com/Azure/azure-sdk-for-net
-options:
-  - tier: native
-    docs: https://github.com/Azure/azure-sdk-for-net/blob/main/sdk/core/Azure.Core/samples/Diagnostics.md#opentelemetry-configuration

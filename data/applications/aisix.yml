@@ -1,4 +1,0 @@
-target: https://github.com/api7/aisix
-options:
-  - tier: native
-    docs: https://docs.api7.ai/ai-gateway/observability/exporters

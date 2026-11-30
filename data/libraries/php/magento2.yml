@@ -1,4 +1,0 @@
-target: https://github.com/magento/magento2
-options:
-  - tier: otel
-    repo: https://github.com/open-telemetry/opentelemetry-php-contrib/tree/main/src/Instrumentation/Magento2

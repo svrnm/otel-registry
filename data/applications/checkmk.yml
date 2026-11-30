@@ -1,4 +1,0 @@
-target: https://github.com/Checkmk/checkmk
-options:
-  - tier: native
-    docs: https://checkmk.com/werk/16565

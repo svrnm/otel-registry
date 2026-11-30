@@ -1,6 +1,0 @@
-target: https://github.com/mistralai/client-python
-options:
-  - tier: third-party
-    repo: https://github.com/traceloop/openllmetry/tree/main/packages/opentelemetry-instrumentation-mistralai
-  - tier: third-party
-    repo: https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-mistralai

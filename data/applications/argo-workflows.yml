@@ -1,4 +1,0 @@
-target: https://github.com/argoproj/argo-workflows
-options:
-  - tier: native
-    docs: https://argo-workflows.readthedocs.io/en/latest/metrics/

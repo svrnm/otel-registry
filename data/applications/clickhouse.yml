@@ -1,4 +1,0 @@
-target: https://github.com/ClickHouse/ClickHouse
-options:
-  - tier: native
-    docs: https://clickhouse.com/docs/en/operations/opentelemetry

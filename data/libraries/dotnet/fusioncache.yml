@@ -1,5 +1,0 @@
-target: https://github.com/ZiggyCreatures/FusionCache
-options:
-  - tier: native
-    docs: https://github.com/ZiggyCreatures/FusionCache/blob/main/docs/OpenTelemetry.md
-    package: nuget:ZiggyCreatures.FusionCache

@@ -1,4 +1,0 @@
-target: https://github.com/dotnet/aspnetcore
-options:
-  - tier: native
-    docs: https://learn.microsoft.com/aspnet/core/log-mon/metrics/metrics

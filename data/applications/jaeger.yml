@@ -1,4 +1,0 @@
-target: https://github.com/jaegertracing/jaeger
-options:
-  - tier: native
-    docs: https://www.jaegertracing.io/docs/monitoring/#traces

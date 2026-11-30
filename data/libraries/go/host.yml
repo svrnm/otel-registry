@@ -1,5 +1,0 @@
-target: https://github.com/open-telemetry/opentelemetry-go-contrib/tree/main/instrumentation/host
-name: Host
-options:
-  - tier: otel
-    repo: https://github.com/open-telemetry/opentelemetry-go-contrib/tree/main/instrumentation/host

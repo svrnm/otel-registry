@@ -1,4 +1,0 @@
-target: https://github.com/vercel/next.js
-options:
-  - tier: native
-    docs: https://nextjs.org/docs/app/building-your-application/optimizing/open-telemetry

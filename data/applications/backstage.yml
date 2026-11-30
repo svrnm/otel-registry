@@ -1,4 +1,0 @@
-target: https://github.com/backstage/backstage
-options:
-  - tier: native
-    docs: https://backstage.io/docs/tutorials/setup-opentelemetry

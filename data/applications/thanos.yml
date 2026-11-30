@@ -1,4 +1,0 @@
-target: https://github.com/thanos-io/thanos
-options:
-  - tier: native
-    docs: https://thanos.io/tip/thanos/tracing.md/#opentelemetry-otlp

@@ -1,9 +1,0 @@
-target: https://pkg.go.dev/net/http
-name: net/http
-options:
-  - tier: otel
-    repo: https://github.com/open-telemetry/opentelemetry-go-compile-instrumentation/tree/main/instrumentation/net/http
-  - tier: otel
-    repo: https://github.com/open-telemetry/opentelemetry-go-contrib/tree/main/instrumentation/net/http
-  - tier: third-party
-    repo: https://github.com/signalfx/splunk-otel-go/tree/main/instrumentation/net/http/splunkhttp

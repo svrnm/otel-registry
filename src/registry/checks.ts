@@ -4,7 +4,7 @@ import { typeOf } from './ids.ts';
 import type { Id } from './ids.ts';
 import type { Instrumentation } from './resolve.ts';
 import type { Lookup } from './registries.ts';
-import { repoKey } from './facts.ts';
+import { isSubdirectory, repoKey } from './facts.ts';
 import type { Facts } from './facts.ts';
 
 export type Check = 'duplicate' | 'package' | 'abandoned' | 'repo' | 'licence' | 'instruments' | 'links';
@@ -17,8 +17,15 @@ export type LinkStatus = 'ok' | 'dead' | 'unknown';
 
 const written = (items: Instrumentation[]) => items.filter((i): i is Instrumentation & { file: string } => !!i.file);
 
+/**
+ * GitHub answers for a repository, not for a path inside it; a path that follows from our own id
+ * (GitHub and Go ids) is checked as a link. A path a package registry reports is not: the registry
+ * says whether the package exists, and stale metadata there must not hide it.
+ */
+const pathToCheck = (i: Instrumentation) => (i.repo && isSubdirectory(i.repo) && ['github', 'go'].includes(typeOf(i.id)) ? i.repo : undefined);
+
 export function linksToCheck(items: Instrumentation[]): string[] {
-  return [...new Set(written(items).flatMap((i) => (i.docs ? [i.docs] : [])))];
+  return [...new Set(written(items).flatMap((i) => [i.docs, pathToCheck(i)].filter((u): u is string => !!u)))];
 }
 
 const CONCURRENCY = 8;
@@ -61,6 +68,7 @@ export function runChecks(items: Instrumentation[], explorerIds: Set<Id>, lookup
     else if (typeOf(i.id) !== 'web' && repo && !i.license) add('licence', `no licence found for ${i.id}: none in its registry, none detected in ${key}, none declared`);
     else if (!i.self && target && target !== 'unknown' && !target.exists) add('instruments', `says it instruments ${i.instruments}, which does not exist`);
     else if (i.docs && links.get(i.docs) === 'dead') add('links', `docs link does not resolve: ${i.docs}`);
+    else if (pathToCheck(i) && links.get(i.repo!) === 'dead') add('links', `repository path does not resolve: ${i.repo}`);
   }
   return findings;
 }
@@ -72,7 +80,7 @@ export function unknownFiles(items: Instrumentation[], lookup: Lookup, facts: Fa
     .filter((i) => {
       const key = repoKey(i.repo);
       const fact = key ? facts.get(key) : undefined;
-      return lookup.get(i.id) === 'unknown' || (!!key && (!fact || fact === 'unknown')) || (!!i.docs && !definite(i.docs));
+      return lookup.get(i.id) === 'unknown' || (!!key && (!fact || fact === 'unknown')) || (!!i.docs && !definite(i.docs)) || (!!pathToCheck(i) && !definite(i.repo!));
     })
     .map((i) => i.file)
     .sort();

@@ -1,6 +1,0 @@
-target: https://www.mysql.com/
-name: MySQL Enterprise Server
-options:
-  - tier: native
-    docs: https://dev.mysql.com/doc/refman/9.2/en/telemetry-trace.html
-    license: proprietary

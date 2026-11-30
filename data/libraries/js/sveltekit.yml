@@ -1,4 +1,0 @@
-target: https://github.com/sveltejs/kit
-options:
-  - tier: native
-    docs: https://svelte.dev/docs/kit/observability

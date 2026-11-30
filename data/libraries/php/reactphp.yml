@@ -1,4 +1,0 @@
-target: https://github.com/reactphp/http
-options:
-  - tier: otel
-    repo: https://github.com/open-telemetry/opentelemetry-php-contrib/tree/main/src/Instrumentation/ReactPHP

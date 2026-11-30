@@ -1,4 +1,0 @@
-target: https://github.com/gofiber/fiber
-options:
-  - tier: first-party
-    repo: https://github.com/gofiber/contrib/tree/main/v3/otel

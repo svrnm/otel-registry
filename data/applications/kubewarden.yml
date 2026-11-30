@@ -1,4 +1,0 @@
-target: https://github.com/kubewarden/adm-controller
-options:
-  - tier: native
-    docs: https://docs.kubewarden.io/admission-controller/latest/en/howtos/telemetry/10-opentelemetry-qs.html

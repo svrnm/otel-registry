@@ -1,4 +1,0 @@
-target: https://github.com/replicate/replicate-python
-options:
-  - tier: third-party
-    repo: https://github.com/traceloop/openllmetry/tree/main/packages/opentelemetry-instrumentation-replicate

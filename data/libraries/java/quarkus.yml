@@ -1,4 +1,0 @@
-target: https://github.com/quarkusio/quarkus
-options:
-  - tier: native
-    docs: https://quarkus.io/guides/opentelemetry

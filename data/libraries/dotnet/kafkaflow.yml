@@ -1,6 +1,0 @@
-target: https://github.com/Farfetch/kafkaflow
-options:
-  - tier: first-party
-    repo: https://github.com/Farfetch/kafkaflow
-    docs: https://farfetch.github.io/kafkaflow/docs/guides/open-telemetry
-    package: nuget:KafkaFlow.OpenTelemetry

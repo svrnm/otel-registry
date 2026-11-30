@@ -1,4 +1,0 @@
-target: https://github.com/Azure/azure-sdk-for-python
-options:
-  - tier: first-party
-    repo: https://github.com/Azure/azure-sdk-for-python/tree/main/sdk/core/azure-core-tracing-opentelemetry

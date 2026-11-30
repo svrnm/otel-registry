@@ -1,4 +1,0 @@
-target: https://github.com/istio/istio
-options:
-  - tier: native
-    docs: https://istio.io/latest/docs/tasks/observability/distributed-tracing/opentelemetry/

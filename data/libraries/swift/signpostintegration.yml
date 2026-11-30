@@ -1,5 +1,0 @@
-target: https://github.com/open-telemetry/opentelemetry-swift/tree/main/Sources/Instrumentation/SignPostIntegration
-name: SignPost
-options:
-  - tier: otel
-    repo: https://github.com/open-telemetry/opentelemetry-swift/tree/main/Sources/Instrumentation/SignPostIntegration

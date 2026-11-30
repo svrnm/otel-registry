@@ -1,4 +1,0 @@
-target: https://github.com/open-policy-agent/opa
-options:
-  - tier: native
-    docs: https://www.openpolicyagent.org/docs/latest/monitoring/#opentelemetry

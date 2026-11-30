@@ -1,4 +1,0 @@
-target: https://github.com/microcks/microcks
-options:
-  - tier: native
-    docs: https://microcks.io/documentation/explanations/monitoring/

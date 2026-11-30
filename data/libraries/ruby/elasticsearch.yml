@@ -1,5 +1,0 @@
-target: https://github.com/elastic/elasticsearch-ruby
-options:
-  - tier: native
-    docs: https://www.elastic.co/guide/en/elasticsearch/client/ruby-api/current/opentelemetry.html
-    package: gem:elasticsearch

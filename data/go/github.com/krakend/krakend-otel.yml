@@ -1,0 +1,2 @@
+instruments: go:github.com/krakend/krakend-ce
+docs: https://www.krakend.io/docs/telemetry/opentelemetry/

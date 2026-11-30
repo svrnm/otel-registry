@@ -1,4 +1,0 @@
-target: https://github.com/keycloak/keycloak
-options:
-  - tier: native
-    docs: https://www.keycloak.org/observability/telemetry

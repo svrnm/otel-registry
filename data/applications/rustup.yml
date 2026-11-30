@@ -1,4 +1,0 @@
-target: https://github.com/rust-lang/rustup
-options:
-  - tier: native
-    docs: https://rust-lang.github.io/rustup/dev-guide/tracing.html

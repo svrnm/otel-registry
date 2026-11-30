@@ -1,4 +1,0 @@
-target: https://github.com/apache/apisix
-options:
-  - tier: first-party
-    repo: https://github.com/apache/apisix/blob/master/apisix/plugins/opentelemetry.lua

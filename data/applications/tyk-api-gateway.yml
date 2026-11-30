@@ -1,5 +1,0 @@
-target: https://github.com/TykTechnologies/tyk
-options:
-  - tier: native
-    docs: https://tyk.io/docs/product-stack/tyk-gateway/advanced-configurations/distributed-tracing/open-telemetry/open-telemetry-overview/
-    license: Apache-2.0

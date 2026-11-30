@@ -49,3 +49,8 @@ test('loadRecords reads every file, sorted by id, and skips explorer.yml', () =>
 test('loadRecords reports all bad files at once', () => {
   assert.throws(() => loadRecords(fixtures + 'bad-data'), (e: Error) => ['npm/bad-id.yml', 'npm/unknown-field.yml', 'bower/jquery.yml'].every((f) => e.message.includes(f)));
 });
+
+test('repo is an optional override for when the registry has it wrong', () => {
+  assert.equal(parseRecord('hex/x.yml', 'repo: https://github.com/open-telemetry/opentelemetry-erlang-contrib/tree/main/instrumentation/x\n').repo, 'https://github.com/open-telemetry/opentelemetry-erlang-contrib/tree/main/instrumentation/x');
+  assert.throws(() => parseRecord('hex/x.yml', 'repo: github.com/a/b\n'), /repo/);
+});

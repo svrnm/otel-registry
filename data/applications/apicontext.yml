@@ -1,6 +1,0 @@
-target: https://apicontext.com/
-name: APIContext
-options:
-  - tier: native
-    docs: https://docs.apimetrics.io/docs/export-with-opentelemetry
-    license: proprietary

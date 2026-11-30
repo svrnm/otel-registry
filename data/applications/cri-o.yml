@@ -1,4 +1,0 @@
-target: https://github.com/cri-o/cri-o
-options:
-  - tier: native
-    docs: https://github.com/cri-o/cri-o/blob/main/docs/crio.conf.5.md#criotracing-table

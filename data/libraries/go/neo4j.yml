@@ -1,5 +1,0 @@
-target: https://github.com/neo4j/neo4j-go-driver
-options:
-  - tier: third-party
-    repo: https://github.com/raito-io/neo4j-tracing
-    license: Apache-2.0

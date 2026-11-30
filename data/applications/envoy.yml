@@ -1,4 +1,0 @@
-target: https://github.com/envoyproxy/envoy
-options:
-  - tier: native
-    docs: https://www.envoyproxy.io/docs/envoy/latest/start/sandboxes/opentelemetry

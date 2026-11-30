@@ -1,5 +1,0 @@
-target: https://github.com/IBM/sarama
-options:
-  - tier: third-party
-    repo: https://github.com/dnwe/otelsarama
-    package: go:github.com/dnwe/otelsarama

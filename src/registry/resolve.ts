@@ -53,7 +53,7 @@ export function resolve(files: FileRecord[], explorer: ExplorerRecord[], lookup:
   const fromFiles = files.map((f): Instrumentation => {
     const { instruments, how } = instrumentsOf(f, lookup);
     const self = instruments === f.id;
-    const repo = repoOf(lookup, f.id);
+    const repo = f.repo ?? repoOf(lookup, f.id);
     const fact = facts.get(repoKey(repo) ?? '');
     const license = f.license ?? info(lookup, f.id)?.license ?? (fact && fact !== 'unknown' ? fact.license : undefined);
     const sameOwner = !!owner(repo) && owner(repo) === owner(repoOf(lookup, instruments));

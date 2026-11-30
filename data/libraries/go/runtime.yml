@@ -1,5 +1,0 @@
-target: https://pkg.go.dev/runtime
-name: Go runtime
-options:
-  - tier: otel
-    repo: https://github.com/open-telemetry/opentelemetry-go-contrib/tree/main/instrumentation/runtime

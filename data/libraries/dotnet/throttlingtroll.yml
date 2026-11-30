@@ -1,5 +1,0 @@
-target: https://github.com/ThrottlingTroll/ThrottlingTroll
-options:
-  - tier: native
-    docs: https://github.com/ThrottlingTroll/ThrottlingTroll/wiki#telemetry
-    package: nuget:ThrottlingTroll
