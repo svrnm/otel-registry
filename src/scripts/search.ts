@@ -3,6 +3,7 @@
 import MiniSearch from 'minisearch';
 import { heading, optionLabel, ownerOf } from '../registry/display.ts';
 import { languageOf } from '../registry/ids.ts';
+import type { Id } from '../registry/ids.ts';
 
 export interface Filters {
   s?: string;
@@ -23,6 +24,27 @@ export function readParams(search: string): Filters {
   const tier = get('tier') ?? OLD_FLAGS[get('flag') ?? ''];
   const out: Filters = { s: get('s'), language: get('language'), tier, kind: get('kind') };
   return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== undefined));
+}
+
+export const SEARCH = {
+  fields: ["heading", "key", "language", "labels", "owners"],
+  searchOptions: { prefix: true, fuzzy: 0.2, boost: { heading: 4, key: 2, labels: 2 }, combineWith: "AND" as const },
+};
+
+/**
+ * One search document per entry. The registry has no ids of its own, so a document is
+ * identified by its position, which is also the card's data-index. The entry's own
+ * "type:name" id is searchable under `key`: MiniSearch reserves `id`.
+ */
+export function searchDocs(entries: { instruments: Id; name?: string; options: { package?: Id; repo?: string }[] }[]) {
+  return entries.map((e, i) => ({
+    id: i,
+    heading: heading(e),
+    key: e.instruments,
+    language: languageOf(e.instruments) ?? "",
+    labels: e.options.map((o) => optionLabel(o)).join(" "),
+    owners: e.options.map((o) => ownerOf(o.repo) ?? "").join(" "),
+  }));
 }
 
 export function matches(entry: { language?: string; kind: string; tiers: string[] }, f: Filters): boolean {
@@ -47,21 +69,8 @@ function init() {
   async function ranked(query: string): Promise<string[]> {
     if (!index) {
       const entries: any[] = await (await fetch(list.dataset.source!)).json();
-      index = new MiniSearch({
-        fields: ['heading', 'id', 'language', 'labels', 'owners'],
-        searchOptions: { prefix: true, fuzzy: 0.2, boost: { heading: 4, id: 2, labels: 2 }, combineWith: 'AND' },
-      });
-      index.addAll(
-        // The registry has no ids; a card and its entry share a position.
-        entries.map((e, i) => ({
-          id: i,
-          heading: heading(e),
-          id: e.instruments,
-          language: languageOf(e.instruments) ?? '',
-          labels: e.options.map((o: any) => optionLabel(o)).join(' '),
-          owners: e.options.map((o: any) => ownerOf(o.repo) ?? '').join(' '),
-        })),
-      );
+      index = new MiniSearch(SEARCH);
+      index.addAll(searchDocs(entries));
     }
     return index.search(query).map((r) => String(r.id));
   }

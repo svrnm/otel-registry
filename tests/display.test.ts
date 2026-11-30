@@ -49,3 +49,20 @@ test('OpenTelemetry instrumentation that names nothing it instruments is not an 
   const anr = { instruments: 'github:open-telemetry/opentelemetry-android/instrumentation/anr' as const, options: [{ tier: 'otel' as const }] };
   assert.equal(kindOf(anr), 'library');
 });
+
+test('search finds an entry by its id, its options and its owners, and answers with its position on the page', async () => {
+  const { default: MiniSearch } = await import('minisearch');
+  const { SEARCH, searchDocs } = await import('../src/scripts/search.ts');
+  const entries = [
+    app,
+    { instruments: 'npm:@nestjs/core' as const, options: [{ package: 'npm:nestjs-otel' as const, tier: 'third-party' as const, repo: 'https://github.com/pragmaticivan/nestjs-otel' }] },
+    closed,
+  ];
+  const index = new MiniSearch(SEARCH);
+  index.addAll(searchDocs(entries));
+  const find = (q: string) => index.search(q).map((r) => r.id);
+  assert.deepEqual(find('nestjs'), [1]);
+  assert.deepEqual(find('pragmaticivan'), [1]);
+  assert.deepEqual(find('kubernetes'), [0]);
+  assert.deepEqual(find('claude'), [2]);
+});
