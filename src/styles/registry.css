@@ -774,19 +774,70 @@ a.name:hover,
 
 /* ---------- About and footer ---------- */
 
+/* What a newcomer needs to know, folded into one line under the search box. */
 .about {
-  max-width: 40rem;
-  margin-top: 4rem;
+  margin-top: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.625rem;
+  background: var(--surface);
+}
+
+.about summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125rem 0.75rem;
+  align-items: baseline;
+  padding: 0.625rem 1rem;
+  border-radius: 0.625rem;
+  font-size: 0.9375rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.about summary::-webkit-details-marker {
+  display: none;
+}
+
+/* A plus that turns into a minus: the box opens downwards. */
+.about summary::before {
+  content: '+';
+  width: 0.75rem;
+  color: var(--muted);
+  font-family: var(--mono);
+}
+
+.about[open] summary::before {
+  content: '\2212';
+}
+
+.about summary span {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.about__body {
+  display: grid;
+  gap: 1rem 2.5rem;
+  padding: 0.25rem 1rem 1rem 2.5rem;
+  border-top: 1px solid var(--line-soft);
+}
+
+@media (min-width: 62em) {
+  .about__body {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .about h2 {
-  margin: 2rem 0 0.5rem;
-  font-size: 1.25rem;
+  margin: 0.75rem 0 0.375rem;
+  font-size: 0.9375rem;
 }
 
-.about p {
-  margin: 0 0 0.75rem;
+.intro .about p {
+  max-width: none;
+  margin: 0;
   color: var(--muted);
+  font-size: 0.9375rem;
 }
 
 .about code {

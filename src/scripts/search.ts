@@ -366,6 +366,20 @@ function init() {
   reset.addEventListener('click', clear);
   document.getElementById('reset-empty')!.addEventListener('click', clear);
 
+  // "Add or fix a record" and "What these mean" point into a box that is folded away: unfold it.
+  const about = document.getElementById('about') as HTMLDetailsElement;
+  const reveal = () => {
+    const target = location.hash.length > 1 ? document.getElementById(location.hash.slice(1)) : null;
+    if (!target || !about.contains(target)) return;
+    about.open = true;
+    // The whole box, so that its heading stays in sight; then the part asked for, if that is further down.
+    about.scrollIntoView();
+    target.scrollIntoView({ block: 'nearest' });
+  };
+  window.addEventListener('hashchange', reveal);
+  for (const link of document.querySelectorAll<HTMLAnchorElement>('a[href^="#"]')) link.addEventListener('click', () => setTimeout(reveal));
+  reveal();
+
   apply();
 }
 

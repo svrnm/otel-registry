@@ -88,6 +88,38 @@ const TIER_MEANS: Record<string, string> = {
             <Fragment>{i === all.length - 1 ? ' or ' : ' '}<button type="button" class="linklike" data-example={q}>{q}</button>{i < all.length - 2 ? ',' : ''}</Fragment>
           ))}.
         </p>
+        <details class="about" id="about">
+          <summary>
+            <strong>About this registry</strong>
+            <span>What the kinds of support mean, how to add or fix a record, and the data as one file</span>
+          </summary>
+          <div class="about__body">
+            <section>
+              <h2>What the kinds of support mean</h2>
+              <p>
+                {Object.entries(TIER_NAMES).map(([tier, text]) => (
+                  <Fragment><span class={`tier tier--${tier}`}><strong>{text}:</strong></span> {TIER_MEANS[tier]}<br /></Fragment>
+                ))}
+              </p>
+            </section>
+            <section id="add">
+              <h2>Add or fix a record</h2>
+              <p>
+                A record is one small file named after a package, saying which package it instruments. Repository, licence, support
+                and CNCF status are read from the package registries and GitHub when the site is built. A record whose package or
+                links are gone, or whose repository is archived, is hidden, and removed after 30 days. See the{' '}
+                <a href={`${REPO}#readme`}>README</a> for the format.
+              </p>
+            </section>
+            <section id="data">
+              <h2>The data as one file</h2>
+              <p>
+                For scripts and AI assistants, the whole registry is <a href={`${base}registry.json`}><code>registry.json</code></a>:
+                every entry, what gives you telemetry from it, who supports it, its licence and links.
+              </p>
+            </section>
+          </div>
+        </details>
       </div>
 
       <div class="layout">
@@ -168,22 +200,6 @@ const TIER_MEANS: Record<string, string> = {
         </section>
       </div>
 
-      <section class="about" id="about">
-        <h2>What the kinds of support mean</h2>
-        <p>
-          {Object.entries(TIER_NAMES).map(([tier, text]) => (
-            <Fragment><span class={`tier tier--${tier}`}><strong>{text}:</strong></span> {TIER_MEANS[tier]}<br /></Fragment>
-          ))}
-        </p>
-        <h2 id="add">Add or fix a record</h2>
-        <p>
-          A record is one small file named after a package, saying which package it instruments. Repository, licence, support and CNCF
-          status are read from the package registries and GitHub when the site is built. A record whose package or links are gone, or
-          whose repository is archived, is hidden, and removed after 30 days. See the <a href={`${REPO}#readme`}>README</a> for the
-          format.
-        </p>
-        <p>For scripts and AI assistants, the whole registry is one file: <a href={`${base}registry.json`}><code>registry.json</code></a>.</p>
-      </section>
     </main>
 
     <footer class="footer">

@@ -321,8 +321,10 @@ counts beside the results, and the results as one table.
   MiniSearch.
 - `?s=` and `?language=` work as they do today. `?component=` is ignored so old
   links still land on the page.
-- A visible "Prototype" notice, what the kinds of support mean, how to add a
-  record, and a link to `registry.json` for scripts and AI assistants.
+- A visible "Prototype" notice. What the kinds of support mean, how to add a
+  record, and the link to `registry.json` for scripts and AI assistants are in
+  one box under the search, folded to a single line. At the foot of a list
+  this long nobody would reach them. Links that point into the box unfold it.
 
 ## Conversion
 
