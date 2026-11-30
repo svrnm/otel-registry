@@ -6,10 +6,9 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { dump, load } from 'js-yaml';
 import type { Check, Finding } from './checks.ts';
 
-export type Marks = Record<string, { since: string; check: Check; reason: string }>; // key: `${file}#${option}`
+export type Marks = Record<string, { since: string; check: Check; reason: string }>; // key: the record's file
 
 export const REMOVE_AFTER_DAYS = 30;
 const ISSUE_TITLE = 'Marked entries';
@@ -17,19 +16,19 @@ const PR_TITLE = `Remove entries marked for ${REMOVE_AFTER_DAYS} days`;
 const BRANCH = 'removals';
 const OPEN = '<!-- marks';
 const CLOSE = '-->';
-const CHECKS: Check[] = ['repo', 'abandoned', 'licence', 'links', 'duplicate'];
+const CHECKS: Check[] = ['duplicate', 'package', 'abandoned', 'repo', 'licence', 'instruments', 'links'];
 
 const addDays = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
 /**
  * A finding already marked keeps its date; a new one is marked today; a mark with no finding is dropped.
- * `unknown` lists options that could not be checked this run: their marks are carried over untouched,
+ * `unknown` lists files that could not be checked this run: their marks are carried over untouched,
  * so a throttled or timed-out request does not clear a mark or restart its clock.
  */
 export function updateMarks(prev: Marks, findings: Finding[], today: string, unknown: string[] = []): Marks {
   const next: Marks = {};
   for (const f of findings) {
-    const key = `${f.file}#${f.option}`;
+    const key = f.file;
     next[key] = { since: prev[key]?.since ?? today, check: f.check, reason: f.reason };
   }
   for (const key of unknown) {
@@ -71,7 +70,7 @@ export function parseIssue(body: string): Marks {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
   const marks: Marks = {};
   for (const [key, m] of Object.entries(raw as Record<string, any>)) {
-    const wellFormed = /^.+\.ya?ml#\d+$/.test(key) && m && typeof m === 'object' && /^\d{4}-\d{2}-\d{2}$/.test(m.since) && !Number.isNaN(Date.parse(m.since)) && CHECKS.includes(m.check) && typeof m.reason === 'string';
+    const wellFormed = /^.+\.ya?ml$/.test(key) && m && typeof m === 'object' && /^\d{4}-\d{2}-\d{2}$/.test(m.since) && !Number.isNaN(Date.parse(m.since)) && CHECKS.includes(m.check) && typeof m.reason === 'string';
     if (wellFormed) marks[key] = { since: m.since, check: m.check, reason: m.reason };
   }
   return marks;
@@ -80,15 +79,14 @@ export function parseIssue(body: string): Marks {
 export function renderIssue(marks: Marks, today: string): string {
   const keys = Object.keys(marks).sort();
   const rows = keys.map((k) => {
-    const [file, option] = k.split('#');
     const m = marks[k];
-    return `| \`${file}\` | ${option} | ${m.check} | ${m.reason.replace(/\|/g, '\\|')} | ${m.since} | ${addDays(m.since, REMOVE_AFTER_DAYS)} |`;
+    return `| \`${k}\` | ${m.check} | ${m.reason.replace(/\|/g, '\\|')} | ${m.since} | ${addDays(m.since, REMOVE_AFTER_DAYS)} |`;
   });
   const table = keys.length
-    ? ['| File | Option | Check | Reason | Marked since | Removed from |', '|---|---|---|---|---|---|', ...rows].join('\n')
+    ? ['| File | Check | Reason | Marked since | Removed from |', '|---|---|---|---|---|', ...rows].join('\n')
     : 'No entries are marked.';
   return [
-    `Options that failed a correctness check. They are hidden from the site. Fix the entry and the mark clears on the next scan; otherwise the option is proposed for removal ${REMOVE_AFTER_DAYS} days after it was first marked.`,
+    `Records that failed a correctness check. They are hidden from the site. Fix the cause and the mark clears on the next scan; otherwise the record is proposed for removal ${REMOVE_AFTER_DAYS} days after it was first marked.`,
     '',
     `Last scan: ${today}`,
     '',
@@ -97,13 +95,6 @@ export function renderIssue(marks: Marks, today: string): string {
     // Machine-readable state. ">" is escaped so a reason can never close the comment.
     `${OPEN}\n${JSON.stringify(marks).replace(/>/g, '\\u003e')}\n${CLOSE}`,
   ].join('\n');
-}
-
-/** Removes the options at the given indexes. Returns the new file text, or null when no option is left. */
-export function removeOptions(yamlText: string, indexes: number[]): string | null {
-  const doc = load(yamlText) as { name: string; options: unknown[] };
-  const options = doc.options.filter((_, i) => !indexes.includes(i));
-  return options.length ? dump({ ...doc, options }, { lineWidth: -1, quotingType: '"' }) : null;
 }
 
 function main() {
@@ -125,25 +116,15 @@ function main() {
   if (issue) gh('issue', 'edit', String(issue.number), '--body-file', '.marks-issue.md');
   else gh('issue', 'create', '--title', ISSUE_TITLE, '--body-file', '.marks-issue.md');
   rmSync('.marks-issue.md');
-  console.log(`${Object.keys(marks).length} option(s) marked.`);
+  console.log(`${Object.keys(marks).length} record(s) marked.`);
 
   // 2. Standing removal pull request, rebuilt from the default branch every time.
   const days = thresholdDays(process.env.REMOVE_AFTER_DAYS);
   const due = dueForRemoval(marks, today, days);
-  const byFile = new Map<string, number[]>();
-  for (const key of due) {
-    const [file, option] = key.split('#');
-    byFile.set(file, [...(byFile.get(file) ?? []), Number(option)]);
-  }
   const base = git('rev-parse', '--abbrev-ref', 'HEAD');
   git('checkout', '-B', BRANCH);
-  for (const [file, indexes] of byFile) {
-    const path = join(dataDir, file);
-    if (!existsSync(path)) continue;
-    const next = removeOptions(readFileSync(path, 'utf8'), indexes);
-    if (next === null) rmSync(path);
-    else writeFileSync(path, next);
-  }
+  // A record is a file: removing it is deleting the file.
+  for (const file of due) if (existsSync(join(dataDir, file))) rmSync(join(dataDir, file));
   const ours = pickPr(JSON.parse(gh('pr', 'list', '--head', BRANCH, '--state', 'open', '--json', 'number,isCrossRepository')) as { number: number; isCrossRepository?: boolean }[]);
   const open = ours ? [ours] : [];
   if (!git('status', '--porcelain', '--', dataDir)) {
@@ -152,9 +133,9 @@ function main() {
   } else {
     const runUrl = process.env.GITHUB_SERVER_URL && process.env.GITHUB_REPOSITORY ? `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/workflows/scan.yml` : 'the Scan workflow';
     const body = [
-      `These options have been marked for ${days} days or more and nobody followed up. Merging removes them.`,
+      `These records have been marked for ${days} days or more and nobody followed up. Merging removes them.`,
       '',
-      ...due.map((k) => `- \`${k.split('#')[0]}\` option ${k.split('#')[1]}: ${marks[k].reason} (since ${marks[k].since})`),
+      ...due.map((k) => `- \`${k}\`: ${marks[k].reason} (since ${marks[k].since})`),
       '',
       `**Rescan before merging:** run ${runUrl} ("Run workflow"). It rebuilds this pull request, so anything fixed in the meantime drops out.`,
     ].join('\n');
@@ -165,7 +146,7 @@ function main() {
     if (open.length) gh('pr', 'edit', String(open[0].number), '--body-file', '.removal-pr.md');
     else gh('pr', 'create', '--head', BRANCH, '--base', base, '--title', PR_TITLE, '--body-file', '.removal-pr.md');
     rmSync('.removal-pr.md');
-    console.log(`${due.length} option(s) proposed for removal.`);
+    console.log(`${due.length} record(s) proposed for removal.`);
   }
   git('checkout', '--quiet', base);
 }

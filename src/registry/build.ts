@@ -1,22 +1,27 @@
-// CLI: reads data/, the Ecosystem Explorer, GitHub and the CNCF landscape, and writes
-// the registry the page renders plus a report of check findings.
+// CLI: reads data/, the Ecosystem Explorer, the package registries, GitHub and the CNCF
+// landscape, and writes the registry the page renders plus a report of check findings.
 //
 //   node src/registry/build.ts [--data data] [--explorer <ecosystem-registry dir>]
-//        [--out public/registry.json] [--report report.json] [--baseline <tracking issue body>] [--changed <file>...]
+//        [--out public/registry.json] [--report report.json]
+//        [--baseline <tracking issue body>] [--changed <file>...]
 //
-// Exit codes: 0 ok; 1 invalid files or an unreachable source; 2 a --changed file has a finding that
-// the tracking issue (--baseline) does not already list.
+// Exit codes: 0 ok; 1 invalid files or an unreachable source; 2 a --changed file has a finding
+// that the tracking issue (--baseline) does not already list.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { parseArgs } from 'node:util';
-import { effectiveRepo, loadTargets } from './targets.ts';
-import { fetchExplorer, readExplorer, readExplorerMap, resolveGenerated } from './explorer.ts';
+import { loadRecords } from './records.ts';
+import { applyExplorerMap, fetchExplorer, readExplorer, readExplorerMap } from './explorer.ts';
+import { lookupAll } from './registries.ts';
+import type { Lookup } from './registries.ts';
+import { instrumentedIds, resolve } from './resolve.ts';
 import { fetchFacts, fetchLandscape, repoKey } from './facts.ts';
 import type { CncfLevel } from './facts.ts';
-import { checkLinks, linksToCheck, runChecks, unknownOptions } from './checks.ts';
+import { checkLinks, linksToCheck, runChecks, unknownFiles } from './checks.ts';
 import type { LinkStatus } from './checks.ts';
 import { buildRegistry } from './merge.ts';
 import { parseIssue } from './lifecycle.ts';
+import type { Id } from './ids.ts';
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -30,7 +35,7 @@ const { values, positionals } = parseArgs({
   },
 });
 const token = process.env.GITHUB_TOKEN || undefined;
-// Test-only switch: no CNCF fetch and no link checks, so the suite runs without a network.
+// Test-only switch: nothing is asked of any registry, the CNCF landscape or a link.
 const offline = process.env.REGISTRY_OFFLINE === '1';
 
 const write = (file: string, value: unknown) => {
@@ -39,45 +44,44 @@ const write = (file: string, value: unknown) => {
 };
 
 try {
-  const targets = loadTargets(values.data);
-  const generated = resolveGenerated(readExplorer(values.explorer ?? fetchExplorer('.cache/explorer')), readExplorerMap(values.data));
+  const files = loadRecords(values.data);
+  const explorer = applyExplorerMap(readExplorer(values.explorer ?? fetchExplorer('.cache/explorer')), readExplorerMap(values.data));
 
-  const repos = [
-    ...targets.flatMap((t) => [t.target, ...t.options.map((o) => effectiveRepo(t.target, o))]),
-    ...generated.flatMap((g) => [g.target, g.option.repo]),
-  ];
-  const keys = [...new Set(repos.map(repoKey).filter((k): k is string => !!k))];
-  const facts = await fetchFacts(keys, token);
+  // First the records themselves, then what they turn out to instrument. What only Explorer
+  // items instrument is not looked up: nothing is checked or inferred from it.
+  const ask = async (ids: Id[]): Promise<Lookup> => (offline ? new Map(ids.map((id) => [id, 'unknown' as const])) : lookupAll(ids));
+  const lookup: Lookup = await ask(files.map((f) => f.id));
+  for (const [id, info] of await ask(instrumentedIds(files, [], lookup).filter((id) => !lookup.has(id)))) lookup.set(id, info);
+
+  const repos = resolve(files, explorer, lookup, new Map()).map((i) => repoKey(i.repo)).filter((k): k is string => !!k);
+  const facts = await fetchFacts([...new Set(repos)], token);
+  const items = resolve(files, explorer, lookup, facts);
   const cncf = offline ? new Map<string, CncfLevel>() : await fetchLandscape();
-  // Without a token nothing may be marked, so link results would not be used.
-  const links = offline || !token ? new Map<string, LinkStatus>() : await checkLinks(linksToCheck(targets));
+  const links = offline ? new Map<string, LinkStatus>() : await checkLinks(linksToCheck(items));
 
-  const findings = runChecks(targets, generated, facts, links);
-  const registry = buildRegistry(targets, generated, facts, cncf, findings);
-
-  const moved = targets.flatMap((t) =>
-    t.options.flatMap((o, option) => {
-      const fact = facts.get(repoKey(effectiveRepo(t.target, o)) ?? '');
-      return fact && fact !== 'unknown' && fact.movedTo ? [{ file: t.file, option, to: fact.movedTo }] : [];
-    }),
-  );
-
-  // Explorer items nothing says a target for; they show under their own repository until mapped in data/explorer.yml.
-  const unmapped = generated.filter((g) => !g.known).map((g) => g.ref);
+  const findings = runChecks(items, new Set(explorer.map((e) => e.id)), lookup, facts, links);
+  const registry = buildRegistry(items, lookup, cncf, findings);
+  // Explorer items nothing says a target for; each shows as its own entry until mapped in data/explorer.yml.
+  const unmapped = explorer.filter((e) => !e.instruments).map((e) => e.id);
+  // How each hand-written record was read, so a wrong reading is visible in a pull request.
+  const readings = items.filter((i) => i.file).map((i) => ({ file: i.file!, instruments: i.instruments, how: i.how, tier: i.tier }));
 
   write(values.out, registry);
-  write(values.report, { generatedAt: new Date().toISOString(), tokenUsed: !!token, findings, unknown: unknownOptions(targets, facts, links), moved, unmapped });
+  write(values.report, { generatedAt: new Date().toISOString(), tokenUsed: !!token, findings, unknown: unknownFiles(items, lookup, facts, links), unmapped, readings });
 
-  for (const f of findings) console.log(`marked  ${f.file} option ${f.option}  ${f.check}: ${f.reason}`);
-  for (const m of moved) console.log(`moved   ${m.file} option ${m.option}  repository is now ${m.to}`);
+  for (const f of findings) console.log(`marked  ${f.file}  ${f.check}: ${f.reason}`);
   const options = registry.reduce((n, e) => n + e.options.length, 0);
-  console.log(`${registry.length} entries, ${options} options, ${findings.length} marked, ${unmapped.length} Explorer items without a known target${token ? '' : ' (no GITHUB_TOKEN: nothing inferred, nothing checked)'}`);
+  console.log(`${registry.length} entries, ${options} options, ${findings.length} marked, ${unmapped.length} Explorer items without a known target${token ? '' : ' (no GITHUB_TOKEN: repositories were not checked)'}`);
 
   if (values.changed) {
-    // Editing a file must not be blocked by an option in it that is already marked and tracked.
+    const isChanged = (file: string) => positionals.some((p) => p === file || p.endsWith(`/${file}`));
+    for (const r of readings.filter((r) => isChanged(r.file))) {
+      console.log(`read    ${r.file}  ${r.how === 'itself' ? 'native support: instruments itself' : `instruments ${r.instruments} (${r.how})`}, tier ${r.tier}`);
+    }
+    // Editing a file must not be blocked by a finding that is already marked and tracked.
     const marks = values.baseline && existsSync(values.baseline) ? parseIssue(readFileSync(values.baseline, 'utf8')) : {};
-    const tracked = new Set(Object.entries(marks).map(([key, m]) => `${key.split('#')[0]}|${m.reason}`));
-    const hit = findings.filter((f) => !tracked.has(`${f.file}|${f.reason}`) && positionals.some((p) => p === f.file || p.endsWith(`/${f.file}`)));
+    const tracked = new Set(Object.entries(marks).map(([file, m]) => `${file}|${m.reason}`));
+    const hit = findings.filter((f) => !tracked.has(`${f.file}|${f.reason}`) && isChanged(f.file));
     if (hit.length) {
       console.error(`${hit.length} new finding(s) in changed files: ${[...new Set(hit.map((f) => f.file))].join(', ')}`);
       process.exit(2);
