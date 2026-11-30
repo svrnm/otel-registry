@@ -4,18 +4,15 @@ $otel-colors: (
   'blue': hsl(228, 37%, 49%),
 );
 $otel-component-colors: (
-  'cpp': hsl(341, 88%, 62%),
   'dotnet': hsl(106, 100%, 26%),
   'erlang': hsl(315, 53%, 47%),
   'go': hsl(193, 100%, 42%),
   'java': hsl(36, 75%, 39%),
   'js': hsl(52, 84%, 65%),
-  'lua': hsl(240, 96%, 25%),
   'php': hsl(228, 31%, 45%),
   'python': hsl(212, 50%, 43%),
   'ruby': hsl(358, 79%, 25%),
   'rust': hsl(27, 57%, 70%),
-  'swift': hsl(11, 71%, 57%),
 );
 
 $primary: map-get($otel-colors, 'blue');
@@ -42,36 +39,27 @@ $link-decoration: none;
       background-color: $color;
     }
   }
-  &.badge-elixir {
-    color: map-get($otel-component-colors, erlang);
-    background-color: inherit;
-    border: solid 1px;
-  }
-  &.badge-js {
+  &.badge-js,
+  &.badge-rust {
     color: $body-color;
-  }
-  &.badge-language {
-    // Languages without a colour of their own.
-    &:not([class*='badge-language-set']) {
-      color: color-contrast($yellow);
-      background-color: $yellow;
-    }
   }
 }
 
 .registry-entry {
-  @extend .shadow;
+  @extend .shadow-sm;
 
-  .h5 {
-    margin-bottom: 0.2rem;
+  .card-body {
+    padding: 0.6rem 1rem;
   }
 
-  .also {
-    border-top: 1px solid $border-color;
-    padding-top: 0.75rem;
-
-    li + li {
-      margin-top: 0.35rem;
+  // A fixed column for the tier, so package names line up down the page.
+  .tier {
+    @include media-breakpoint-up(sm) {
+      flex: 0 0 7.5rem;
     }
+  }
+
+  .registry-rows li + li {
+    margin-top: 0.15rem;
   }
 }

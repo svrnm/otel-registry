@@ -1,6 +1,6 @@
-// What the page derives from an entry instead of the data repeating it: headings, labels,
+// What the page derives from an entry instead of the data repeating it: headings, rows,
 // owners, whether something is an application. Imports only ids.ts, so the browser can use it.
-import { nameOf, typeOf } from './ids.ts';
+import { nameOf, pageOf, repoFromId, typeOf } from './ids.ts';
 import type { Id } from './ids.ts';
 
 interface EntryLike {
@@ -23,8 +23,24 @@ export function kindOf(e: EntryLike): 'application' | 'library' {
   return ['github', 'web'].includes(typeOf(e.instruments)) && e.options.some((o) => !o.package && o.tier === 'native') ? 'application' : 'library';
 }
 
-export const optionLabel = (o: { package?: Id }): string => (o.package ? nameOf(o.package) : 'Built in');
-
 export function ownerOf(url: string | undefined): string | undefined {
   return url ? /^https?:\/\/github\.com\/([^/\s]+)\//i.exec(url)?.[1] : undefined;
+}
+
+/**
+ * One row of a card. Nothing is said twice: support that needs no package has no label, a
+ * package's ecosystem is named only where it is not the card's, and each place is linked once.
+ * The label goes to the package's page (its repository where it has no page), and the source
+ * is left out when the label or the card heading already goes there.
+ */
+export function rowOf(e: EntryLike, o: { package?: Id; repo?: string; docs?: string }) {
+  const repo = o.repo ?? (o.package ? undefined : repoFromId(e.instruments));
+  const href = o.package ? (pageOf(o.package) ?? repo) : undefined;
+  return {
+    label: o.package && nameOf(o.package),
+    type: o.package && typeOf(o.package) !== typeOf(e.instruments) ? typeLabel(o.package) : undefined,
+    href,
+    docs: o.docs,
+    source: repo === href || repo === pageOf(e.instruments) ? undefined : repo,
+  };
 }

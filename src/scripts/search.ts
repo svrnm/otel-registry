@@ -1,8 +1,8 @@
 // Client-side search and filters for the registry page. The two pure functions are
 // exported for tests; everything touching the DOM runs only in a browser.
 import MiniSearch from 'minisearch';
-import { heading, optionLabel, ownerOf } from '../registry/display.ts';
-import { languageOf } from '../registry/ids.ts';
+import { heading, ownerOf } from '../registry/display.ts';
+import { languageOf, nameOf } from '../registry/ids.ts';
 import type { Id } from '../registry/ids.ts';
 
 export interface Filters {
@@ -42,7 +42,7 @@ export function searchDocs(entries: { instruments: Id; name?: string; options: {
     heading: heading(e),
     key: e.instruments,
     language: languageOf(e.instruments) ?? "",
-    labels: e.options.map((o) => optionLabel(o)).join(" "),
+    labels: e.options.map((o) => (o.package ? nameOf(o.package) : "")).join(" "),
     owners: e.options.map((o) => ownerOf(o.repo) ?? "").join(" "),
   }));
 }

@@ -1,6 +1,6 @@
 name: Scan
 
-# Checks every entry, updates the "Marked entries" issue and rebuilds the standing
+# Checks every record, updates the "Marked records" issue and rebuilds the standing
 # removal pull request. Run it by hand ("Run workflow") to rescan before merging that
 # pull request.
 on:
@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       remove_after_days:
-        description: Days an option must have been marked before it is proposed for removal
+        description: Days a record must have been marked before it is proposed for removal
         default: '30'
 
 permissions:

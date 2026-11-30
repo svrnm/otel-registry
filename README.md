@@ -135,11 +135,11 @@ Checks are about correctness, not activity. A record fails when:
 Existence is checked by asking each registry for the package metadata, never by
 installing anything.
 
-- **Pull requests:** a newly failing option in a changed file blocks the merge.
-  Options the tracking issue already lists do not.
+- **Pull requests:** a new finding in a changed file blocks the merge.
+  Findings the tracking issue already lists do not.
 - **Weekly scan:** a failing record is *marked*. It is hidden from the site and
-  listed in the issue "Marked entries" with the reason and the date.
-- **Follow up:** fix the entry, or the cause, and the mark clears on the next
+  listed in the issue "Marked records" with the reason and the date.
+- **Follow up:** fix the record, or the cause, and the mark clears on the next
   scan.
 - **Removal:** one standing pull request deletes the files that have been
   marked for 30 days. A maintainer rescans (run the *Scan* workflow by hand)
@@ -171,10 +171,10 @@ nothing is checked.
   and GitHub, runs the checks and writes `public/registry.json` and
   `report.json`.
 - `src/pages/`, `src/components/`: one Astro page that renders
-  `registry.json`. It is a visual copy of today's registry and is meant to be
-  replaceable.
+  `registry.json`. It keeps the look of today's registry with more compact
+  cards, and is meant to be replaceable.
 - `.github/workflows/`: the pull-request check and the weekly scan.
-The entries were converted from the registry data in
+The records were converted from the registry data in
 [open-telemetry/opentelemetry.io](https://github.com/open-telemetry/opentelemetry.io/tree/main/data/registry).
 
 ## Licence

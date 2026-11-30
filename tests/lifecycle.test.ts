@@ -52,7 +52,7 @@ test('parseIssue of a body without marks is empty', () => {
 });
 
 test('renderIssue with no marks says so', () => {
-  assert.match(renderIssue({}, '2026-11-27'), /No entries are marked/);
+  assert.match(renderIssue({}, '2026-11-27'), /No records are marked/);
 });
 
 test('a mark whose option could not be checked this run keeps its date', () => {
@@ -82,9 +82,9 @@ test('parseIssue ignores anything that is not a well-formed mark', () => {
 
 test('pickIssue takes only the tracking issue written by the Actions bot', async () => {
   const { pickIssue } = await import('../src/registry/lifecycle.ts');
-  const mine = { number: 3, title: 'Marked entries', body: '', author: { login: 'app/github-actions', is_bot: true } };
-  const spoof = { number: 9, title: 'Marked entries', body: '', author: { login: 'mallory', is_bot: false } };
-  const other = { number: 4, title: 'Marked entries are wrong', body: '', author: { login: 'app/github-actions', is_bot: true } };
+  const mine = { number: 3, title: 'Marked records', body: '', author: { login: 'app/github-actions', is_bot: true } };
+  const spoof = { number: 9, title: 'Marked records', body: '', author: { login: 'mallory', is_bot: false } };
+  const other = { number: 4, title: 'Marked records are wrong', body: '', author: { login: 'app/github-actions', is_bot: true } };
   assert.equal(pickIssue([spoof, other, mine])?.number, 3);
   assert.equal(pickIssue([spoof, other]), undefined);
 });

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { heading, kindOf, optionLabel, ownerOf, typeLabel } from '../src/registry/display.ts';
+import { heading, kindOf, ownerOf, rowOf, typeLabel } from '../src/registry/display.ts';
 import { matches, readParams } from '../src/scripts/search.ts';
 
 const lib = { instruments: 'npm:@nestjs/core' as const, options: [{ package: 'npm:nestjs-otel' as const, tier: 'third-party' as const }] };
@@ -17,9 +17,23 @@ test('something on GitHub or the web with native support is an application; ever
   assert.equal(kindOf({ instruments: 'github:nginx/nginx', options: [{ package: 'github:nginx/nginx-otel', tier: 'first-party' }] }), 'library');
 });
 
-test('an option is labelled by its package, or as built in', () => {
-  assert.equal(optionLabel(lib.options[0]), 'nestjs-otel');
-  assert.equal(optionLabel(app.options[0]), 'Built in');
+test('a row links each place once: the label to the package, the source only where that is somewhere else', () => {
+  const repo = 'https://github.com/pragmaticivan/nestjs-otel';
+  // A package in a registry: the label goes to the registry, the source to the repository.
+  assert.deepEqual(rowOf(lib, { package: 'npm:nestjs-otel', repo }), { label: 'nestjs-otel', type: undefined, href: 'https://www.npmjs.com/package/nestjs-otel', docs: undefined, source: repo });
+  // A package that only lives on GitHub: its page is its repository.
+  const dir = 'https://github.com/open-telemetry/opentelemetry-android/tree/HEAD/instrumentation/okhttp3';
+  assert.equal(rowOf(lib, { package: 'github:open-telemetry/opentelemetry-android/instrumentation/okhttp3', repo: dir }).source, undefined);
+  // A Java agent module has no page of its own: the label goes to its repository.
+  const agent = rowOf(lib, { package: 'javaagent:jedis', repo: 'https://github.com/open-telemetry/x/tree/main/jedis' });
+  assert.deepEqual([agent.href, agent.source], ['https://github.com/open-telemetry/x/tree/main/jedis', undefined]);
+  // Its ecosystem is named only where it is not the card's: an npm card does not say "npm" on every row.
+  assert.deepEqual([agent.label, agent.type], ['jedis', 'Java agent']);
+  // Native support has no package to name, and in a GitHub project the heading already links the repository.
+  assert.deepEqual(rowOf(app, app.options[0]), { label: undefined, type: undefined, href: undefined, docs: 'https://k8s.io/x', source: undefined });
+  // Native support in a package: the heading links the registry, so the repository is worth its own link.
+  const native = rowOf({ instruments: 'nuget:MassTransit', options: [] }, { repo: 'https://github.com/MassTransit/MassTransit' });
+  assert.deepEqual([native.href, native.source], [undefined, 'https://github.com/MassTransit/MassTransit']);
 });
 
 test('typeLabel and ownerOf', () => {

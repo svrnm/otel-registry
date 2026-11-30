@@ -61,7 +61,7 @@ try {
 
   const findings = runChecks(items, new Set(explorer.map((e) => e.id)), lookup, facts, links);
   const registry = buildRegistry(items, lookup, cncf, findings);
-  // Explorer items nothing says a target for; each shows as its own entry until mapped in data/explorer.yml.
+  // Explorer items that do not say what they instrument; each shows as its own entry until mapped in data/explorer.yml.
   const unmapped = explorer.filter((e) => !e.instruments).map((e) => e.id);
   // How each hand-written record was read, so a wrong reading is visible in a pull request.
   const readings = items.filter((i) => i.file).map((i) => ({ file: i.file!, instruments: i.instruments, how: i.how, tier: i.tier }));
@@ -71,7 +71,7 @@ try {
 
   for (const f of findings) console.log(`marked  ${f.file}  ${f.check}: ${f.reason}`);
   const options = registry.reduce((n, e) => n + e.options.length, 0);
-  console.log(`${registry.length} entries, ${options} options, ${findings.length} marked, ${unmapped.length} Explorer items without a known target${token ? '' : ' (no GITHUB_TOKEN: repositories were not checked)'}`);
+  console.log(`${registry.length} entries, ${options} instrumentations, ${findings.length} marked, ${unmapped.length} Explorer items that do not say what they instrument${token ? '' : ' (no GITHUB_TOKEN: repositories were not checked)'}`);
 
   if (values.changed) {
     const isChanged = (file: string) => positionals.some((p) => p === file || p.endsWith(`/${file}`));

@@ -11,8 +11,8 @@ import type { Check, Finding } from './checks.ts';
 export type Marks = Record<string, { since: string; check: Check; reason: string }>; // key: the record's file
 
 export const REMOVE_AFTER_DAYS = 30;
-const ISSUE_TITLE = 'Marked entries';
-const PR_TITLE = `Remove entries marked for ${REMOVE_AFTER_DAYS} days`;
+const ISSUE_TITLE = 'Marked records';
+const PR_TITLE = `Remove records marked for ${REMOVE_AFTER_DAYS} days`;
 const BRANCH = 'removals';
 const OPEN = '<!-- marks';
 const CLOSE = '-->';
@@ -84,7 +84,7 @@ export function renderIssue(marks: Marks, today: string): string {
   });
   const table = keys.length
     ? ['| File | Check | Reason | Marked since | Removed from |', '|---|---|---|---|---|', ...rows].join('\n')
-    : 'No entries are marked.';
+    : 'No records are marked.';
   return [
     `Records that failed a correctness check. They are hidden from the site. Fix the cause and the mark clears on the next scan; otherwise the record is proposed for removal ${REMOVE_AFTER_DAYS} days after it was first marked.`,
     '',

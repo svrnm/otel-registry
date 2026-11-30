@@ -1,5 +1,5 @@
 ---
-// The whole site: a visual copy of opentelemetry.io/ecosystem/registry/, rendered from public/registry.json.
+// The whole site: the look of opentelemetry.io/ecosystem/registry/ with compact cards, rendered from public/registry.json.
 import { readFileSync } from 'node:fs';
 import Card from '../components/Card.astro';
 import type { RegistryEntry } from '../registry/merge.ts';
@@ -46,9 +46,9 @@ const TIERS = [
       <h1>Registry</h1>
       <p class="lead">Find applications and libraries that you can get OpenTelemetry telemetry from.</p>
       <p>
-        Each entry is one instrumented application or library, called what its own ecosystem calls it. Where there are several ways to
-        instrument it, native support comes first, then first-party integrations, then OpenTelemetry-maintained instrumentation, then
-        third-party instrumentation.
+        Each entry is one application or library, called what its own ecosystem calls it, with every way to instrument it listed
+        beneath: native support first, then first-party integrations, then OpenTelemetry-maintained instrumentation, then third-party
+        instrumentation.
       </p>
 
       <div class="pb-4">
@@ -92,17 +92,18 @@ const TIERS = [
       </div>
 
       <hr class="my-5" />
-      <h2 class="h4" id="add">Add or fix an entry</h2>
+      <h2 class="h4" id="add">Add or fix a record</h2>
       <p>
         A record is one small file named after a package, saying which package it instruments. Repository, licence, tier and CNCF
-        status are read from the package registries and GitHub when the site is built. Entries whose links die or whose repository is archived are hidden, and removed after 30 days.
+        status are read from the package registries and GitHub when the site is built. A record whose package or links are gone, or whose
+        repository is archived, is hidden, and removed after 30 days.
         See the <a href={`${REPO}#readme`}>README</a> for the format.
       </p>
     </main>
 
     <footer class="navbar-registry text-white-50 py-4 mt-5">
       <div class="container small">
-        Prototype of a leaner registry for OpenTelemetry. OpenTelemetry-maintained entries come from the
+        Prototype of a leaner registry for OpenTelemetry. OpenTelemetry-maintained instrumentation comes from the{' '}
         <a class="text-white" href="https://explorer.opentelemetry.io">Ecosystem Explorer</a>.
       </div>
     </footer>

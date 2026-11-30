@@ -1,10 +1,10 @@
 ---
-// One card per instrumented thing: the best option first, the rest under "Also available".
-// Markup and classes follow opentelemetry.io's registry card. Headings, labels, owners and
-// links to registry pages are derived from the ids here; the data does not repeat them.
-import type { RegistryEntry, RegistryOption } from '../registry/merge.ts';
-import { languageOf, pageOf, repoFromId } from '../registry/ids.ts';
-import { heading, kindOf, optionLabel, ownerOf, typeLabel } from '../registry/display.ts';
+// One card per instrumented thing: a heading, then one row per way to instrument it, best
+// first. Every row has the same shape, and nothing is shown twice. Headings, labels and
+// links are derived from the ids; the data does not repeat them.
+import type { RegistryEntry } from '../registry/merge.ts';
+import { languageOf, pageOf } from '../registry/ids.ts';
+import { heading, kindOf, rowOf, typeLabel } from '../registry/display.ts';
 
 interface Props {
   entry: RegistryEntry;
@@ -12,116 +12,61 @@ interface Props {
   languageName: (id: string) => string;
 }
 const { entry, index, languageName } = Astro.props;
-const [first, ...rest] = entry.options;
 const language = languageOf(entry.instruments);
-const kind = kindOf(entry);
-
-const TIER: Record<string, { text: string; badge: string; icon: string }> = {
-  native: { text: 'native', badge: 'text-bg-success', icon: 'fa-solid fa-puzzle-piece' },
-  'first-party': { text: 'first party integration', badge: 'text-bg-success', icon: 'fa-solid fa-heart' },
-  otel: { text: 'OpenTelemetry', badge: 'text-bg-primary', icon: 'fa-solid fa-binoculars' },
-  'third-party': { text: 'third party', badge: 'text-bg-light border', icon: 'fa-solid fa-people-group' },
-};
-const COLOURED = ['cpp', 'dotnet', 'erlang', 'elixir', 'go', 'java', 'js', 'lua', 'php', 'python', 'ruby', 'rust', 'swift'];
-
-// Native support lives in the entry itself, so its repository follows from the entry's id.
-const repoOf = (o: RegistryOption) => o.repo ?? (o.package ? undefined : repoFromId(entry.instruments));
-const pageOfOption = (o: RegistryOption) => (o.package ? pageOf(o.package) : undefined);
-const linkOf = (o: RegistryOption) => pageOfOption(o) ?? repoOf(o) ?? o.docs;
-const repoIcon = (url: string) => (url.startsWith('https://github.com/') ? 'fa-brands fa-github' : 'fab fa-git-alt');
-const highlight = first.tier === 'native' || first.tier === 'first-party' ? 'border-success' : '';
-const home = pageOf(entry.instruments) ?? first.docs;
-const firstRepo = repoOf(first);
-const firstPage = pageOfOption(first);
-const owner = ownerOf(firstRepo);
 const type = typeLabel(entry.instruments);
+const home = pageOf(entry.instruments);
+const best = entry.options[0].tier;
+
+const TIER: Record<string, { text: string; badge: string }> = {
+  native: { text: 'native', badge: 'text-bg-success' },
+  'first-party': { text: 'first party', badge: 'text-bg-success' },
+  otel: { text: 'OpenTelemetry', badge: 'text-bg-primary' },
+  'third-party': { text: 'third party', badge: 'text-bg-light border' },
+};
+const repoIcon = (url: string) => (url.startsWith('https://github.com/') ? 'fa-brands fa-github' : 'fab fa-git-alt');
 ---
 
 <li
-  class:list={['card my-3 registry-entry', highlight]}
+  class:list={['card my-2 registry-entry', (best === 'native' || best === 'first-party') && 'border-success']}
   data-index={index}
-  data-kind={kind}
+  data-kind={kindOf(entry)}
   data-language={language ?? ''}
   data-tiers={[...new Set(entry.options.map((o) => o.tier))].join(' ')}
 >
-  <div class="card-body container">
-    <h4 class="card-title mb-0 d-flex flex-column flex-sm-row align-items-start align-items-sm-center gap-2">
-      <span class="me-auto">
+  <div class="card-body">
+    <div class="d-flex flex-wrap align-items-baseline gap-2 mb-1">
+      <h2 class="card-title h5 mb-0 text-break">
         {home ? <a href={home} target="_blank" rel="noopener">{heading(entry)}</a> : heading(entry)}
-        {type && <small class="text-body-secondary fw-normal fs-6 ms-1">{type}</small>}
-      </span>
-      <div class="d-flex flex-wrap gap-1 justify-content-sm-end">
-        <a href={`?tier=${first.tier}`} class:list={['badge rounded-pill', TIER[first.tier].badge]} title={`Click to filter by ${TIER[first.tier].text}`}>
-          <i class={TIER[first.tier].icon}></i> {TIER[first.tier].text}
-        </a>
-        {entry.cncf && <span class="badge rounded-pill text-bg-primary" title={`CNCF ${entry.cncf} project`}>CNCF {entry.cncf}</span>}
-      </div>
-    </h4>
-    <div class="row p-2">
-      <div class="col col-md-9 col-lg-10">
-        <p class="card-text mb-2">
-          <span class="fw-semibold">{optionLabel(first)}</span>
-          <small class="text-body-secondary ms-1">
-            {first.tier === 'otel' ? (
-              <span class="badge rounded-pill text-bg-primary">🔭 OpenTelemetry Authors 🔭</span>
-            ) : owner ? (
-              <Fragment>by <a href={`https://github.com/${owner}`} target="_blank" rel="noopener" class="card-link">{owner}</a></Fragment>
-            ) : null}
-          </small>
-        </p>
-        {rest.length > 0 && (
-          <div class="also mb-2">
-            <h6><i class="fa-solid fa-layer-group"></i> Also available</h6>
-            <ul class="list-unstyled mb-0">
-              {rest.map((o) => (
-                <li>
-                  <span class:list={['badge rounded-pill me-1', TIER[o.tier].badge]}>{TIER[o.tier].text}</span>
-                  {linkOf(o) ? <a href={linkOf(o)} target="_blank" rel="noopener">{optionLabel(o)}</a> : optionLabel(o)}
-                  {o.license && <small class="text-body-secondary ms-1">{o.license}</small>}
-                  {repoOf(o) && pageOfOption(o) && (
-                    <a href={repoOf(o)} target="_blank" rel="noopener" class="ms-2 small"><i class={repoIcon(repoOf(o)!)} aria-hidden="true"></i> source</a>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </div>
-      <div class="col col-md-3 col-lg-2">
-        <ul class="list-group list-group-flush">
-          {(language || kind === 'application') && (
-            <li class="list-group-item">
-              <div class="ms-2 me-auto">
-                <div class="fw-bold">
-                  {language ? (
-                    <span class:list={['badge', COLOURED.includes(language) ? `badge-${language}` : 'text-bg-warning']}>{languageName(language)}</span>
-                  ) : (
-                    'Application'
-                  )}
-                </div>
-                <small>{language ? 'Language' : 'Type'}</small>
-              </div>
-            </li>
-          )}
-          {first.license && (
-            <li class="list-group-item">
-              <div class="ms-2 me-auto">
-                <div class="fw-bold">{first.license}</div>
-                <small>License</small>
-              </div>
-            </li>
-          )}
-        </ul>
-      </div>
+      </h2>
+      {/* The ecosystem, in its language's colour: one badge instead of an ecosystem and a language. */}
+      {type && language && (
+        <a href={`?language=${language}`} class={`badge badge-${language}`} title={`${languageName(language)}: click to filter`}>{type}</a>
+      )}
+      {type && !language && <span class="badge text-bg-light border">{type}</span>}
+      {entry.cncf && <span class="badge rounded-pill text-bg-primary ms-auto" title={`CNCF ${entry.cncf} project`}>CNCF {entry.cncf}</span>}
     </div>
-    {first.docs && (
-      <a href={first.docs} target="_blank" rel="noopener" class="card-link"><i class="fas fa-book" aria-hidden="true"></i>&nbsp;Documentation</a>
-    )}
-    {firstPage && (
-      <a href={firstPage} target="_blank" rel="noopener" class="card-link"><i class="fa-solid fa-box-open" aria-hidden="true"></i>&nbsp;Package</a>
-    )}
-    {firstRepo && (
-      <a href={firstRepo} target="_blank" rel="noopener" class="card-link"><i class={repoIcon(firstRepo)} aria-hidden="true"></i>&nbsp;Repository</a>
-    )}
+    <ul class="list-unstyled mb-0 registry-rows">
+      {entry.options.map((o) => {
+        const row = rowOf(entry, o);
+        return (
+          <li class="d-flex flex-wrap align-items-baseline column-gap-3">
+            <span class="tier">
+              <a href={`?tier=${o.tier}`} class:list={['badge rounded-pill', TIER[o.tier].badge]} title="Click to filter">{TIER[o.tier].text}</a>
+            </span>
+            <span class="fw-semibold text-break me-auto">
+              {row.href ? <a href={row.href} target="_blank" rel="noopener">{row.label}</a> : row.label}
+              {row.type && <small class="text-body-secondary fw-normal ms-1">{row.type}</small>}
+            </span>
+            {o.license && <small class="text-body-secondary">{o.license}</small>}
+            {row.docs && (
+              <a href={row.docs} target="_blank" rel="noopener" class="small"><i class="fas fa-book" aria-hidden="true"></i>&nbsp;Docs</a>
+            )}
+            {row.source && (
+              <a href={row.source} target="_blank" rel="noopener" class="small"><i class={repoIcon(row.source)} aria-hidden="true"></i>&nbsp;Source</a>
+            )}
+          </li>
+        );
+      })}
+    </ul>
   </div>
 </li>

@@ -25,20 +25,19 @@ review it. If it works, it moves to `registry.opentelemetry.io`.
 
 ## Goals
 
-1. A standalone repo and static site that is a visual copy of today's registry
+1. A standalone repo and static site that keeps the look of today's registry
    page (search box, filters, cards).
 2. Scope is instrumentation only: one entry per instrumented application or
    library.
-3. Each entry lists the ways to get telemetry from that target, ordered by
-   tier: native, then first-party, then OTel-owned, then third-party. The best
-   one is shown first and the others are listed beneath it.
-4. A contributor supplies a name, a tier and a link, plus a one-line note
-   when the link points into a shared repo. Everything else is inferred when
-   the site is built.
-5. OTel-owned options come from the Ecosystem Explorer's data at build time
-   wherever the Explorer has them.
-6. Entries are checked for correctness on every pull request and on a
-   schedule. Entries that are wrong, abandoned or dead are marked and hidden,
+3. Each entry lists the ways to instrument it, ordered by tier: native, then
+   first-party, then OTel-owned, then third-party.
+4. A contributor adds one small file named after a package, saying which
+   package it instruments. Everything else is read or inferred when the site
+   is built.
+5. OTel-owned instrumentation comes from the Ecosystem Explorer's data at build
+   time wherever the Explorer has it.
+6. Records are checked for correctness on every pull request and on a
+   schedule. Records that are wrong, abandoned or dead are marked and hidden,
    and dropped after 30 days if nobody follows up.
 7. All current registry entries in scope are converted.
 
@@ -75,7 +74,7 @@ review it. If it works, it moves to `registry.opentelemetry.io`.
 - Node, npm and TypeScript. Astro with static output for the page. Netlify for
   hosting. GitHub Actions for checks and schedules.
 - Inference uses GitHub's GraphQL API, which needs a read-only token. Without
-  a token the build must still succeed: inferred fields are empty and no entry
+  a token the build must still succeed: inferred fields are empty and no record
   is marked. This keeps local builds and fork previews working.
 - The Explorer's repo layout is not a published contract. Each ecosystem is
   read through its own small adapter, and a layout change must fail the build
@@ -189,14 +188,16 @@ pages follow from the ids and are derived on the page.
 
 A standalone script, with no dependency on Astro, does this in order:
 
-1. Load and validate every YAML file against the schema.
+1. Load and validate every record.
 2. Fetch the Ecosystem Explorer repo and read the latest release of each
    ecosystem it holds that is in scope: Java agent, JavaScript, Python and
-   .NET. Each becomes `otel`-tier options keyed by target.
-3. Merge generated and hand-written options into one entry per target.
-4. Infer the facts in the table above.
+   .NET. Each item becomes a record with an id of its own.
+3. Ask the package registries about every package named, GitHub about every
+   repository, and read the CNCF landscape.
+4. Work out what each record instruments, and its tier.
 5. Run the checks below.
-6. Sort options, then write `registry.json` (what the page renders) and
+6. Group the records that passed into one entry per instrumented id, order
+   them by tier, then write `registry.json` (what the page renders) and
    `report.json` (check results).
 
 The Explorer repo is read, not its website, because the website's index files
@@ -205,12 +206,13 @@ no .NET data.
 
 Java needs grouping. The Explorer lists the Java agent per module, and one
 library is often split by version range (`spring-webmvc-3.1`,
-`spring-webmvc-5.3`, `spring-webmvc-6.0`). Modules are grouped by the
-Explorer's `display_name`, which gives about 171 targets from 251 modules.
+`spring-webmvc-5.3`, `spring-webmvc-6.0`). Modules that instrument the same
+Maven artifact are merged into one record.
 
 If the Explorer repo, GitHub or the CNCF landscape cannot be reached, the build
 fails and the previous deploy stays live. It never publishes a site with
-entries missing because a source was down.
+entries missing because a source was down. A package registry that does not
+answer leaves that record as it was: neither marked nor cleared.
 
 ## Checks and lifecycle
 
@@ -220,60 +222,66 @@ or a fact that is no longer true is not.
 | Check | Fails when |
 |---|---|
 | Schema | The file does not match the schema |
-| Duplicate | The target already has an option for the same repo or package |
-| Repo | The repo no longer exists |
-| Abandoned | The repo is archived |
-| Licence | No licence is detected and none is declared |
-| Links | `docs` does not resolve |
+| `duplicate` | The Ecosystem Explorer already lists this package |
+| `package` | The registry no longer has the package |
+| `abandoned` | The registry marks it deprecated or withdrawn, or its repository is archived |
+| `repo` | Its repository no longer exists |
+| `licence` | No licence in the registry, none detected in the repository, none declared |
+| `instruments` | It says it instruments a package that does not exist |
+| `links` | The `docs` link, or the repository path a GitHub or Go id points at, does not resolve |
 
-- **Per option, not per file:** a check fails for one option. That option is
-  marked, hidden and later removed; the other options of the target stay. A
-  target disappears from the site only when it has no visible option left,
-  and its file is deleted only when its last option is removed. The tracking
-  issue lists file plus option.
-- **On a pull request:** all checks run on the changed files and a failure
-  blocks the merge with the reason.
-- **Weekly:** all checks run on every hand-written entry. A failing entry is
+- **Per record:** a check fails for one record, which is one file. That record
+  is marked, hidden and later removed by deleting the file; other records on
+  the same card stay. A card disappears from the site only when no record on
+  it is left.
+- **On a pull request:** all checks run, and a new finding in a changed file
+  blocks the merge with the reason. Findings the tracking issue already lists
+  do not.
+- **Weekly:** all checks run on every hand-written record. A failing record is
   marked: it is hidden from the site and listed in one tracking issue with the
   reason and the date it first failed. If the problem is fixed, or goes away,
   the mark clears on the next run.
-- **Removal:** one standing pull request always contains exactly the entries
+- **Removal:** one standing pull request always contains exactly the records
   that have been marked for 30 days or more. It is rebuilt on every weekly
-  run, so a fixed entry drops out of it and a newly eligible one is added. If
+  run, so a fixed record drops out of it and a newly eligible one is added. If
   nothing is eligible, there is no pull request.
 - **Rescan:** a maintainer can start the same run on demand from the removal
   pull request, and does so right before merging. Merging it is the
   maintainer's roughly monthly step; nothing is removed without that merge.
 - A repo that moved is not a failure. It is reported so the link can be
   updated.
-- Options generated from the Explorer are not checked here.
-- When the Explorer starts covering something that also has a hand-written
-  `tier: otel` option, the Duplicate check marks the hand-written one. The
-  generated option keeps showing, and the removal pull request clears the
-  hand-written one. This is how the interim OTel files go away.
-- An API or network error is never a failure. Only a definite answer marks an
-  entry.
+- Explorer items are not checked here.
+- When the Explorer starts covering a package that also has a hand-written
+  record, the `duplicate` check marks the hand-written one. The Explorer's
+  keeps showing, and the removal pull request clears the hand-written one.
+  This is how the interim OTel files go away.
+- An API or network error is never a failure. Only a definite answer marks a
+  record.
 
 The tracking issue is the only place the "first failed" date is kept, so the
 checks add no commits to the repo.
 
 ## Site
 
-One page that copies today's registry: a search box, filters, and a card per
-target.
+One page that keeps the look of today's registry: a search box, filters, and a
+card per instrumented application or library.
 
-- Reuses today's Bootstrap 5 markup and classes, the existing registry styles,
-  Font Awesome icons, and the existing client-side search script with
-  MiniSearch, adapted to the new JSON.
+- Bootstrap 5, opentelemetry.io's colours, Font Awesome icons, and client-side
+  search with MiniSearch.
 - Filters: language, tier, and application or library.
 - `?s=` and `?language=` work as they do today. `?component=` is ignored so old
   links still land on the page.
-- A card shows the target name, language, the first option with its tier
-  badge, links, licence, maintainer and CNCF badge, then an "Also" list of the
-  remaining options.
-- A visible "Prototype" banner, and a short section on how to add an entry.
+- A card is two lines for most entries, because there are no titles or
+  descriptions to show. It is headed by what is instrumented and its ecosystem,
+  and has one row per way to instrument it: tier, package, licence, and links
+  to docs and source. Every row has the same shape and nothing is shown twice.
+  CNCF projects carry a badge.
+- A visible "Prototype" banner, and a short section on how to add a record.
 
 ## Conversion
+
+This is the first conversion, done before the data model above. It is kept as
+a record of what was dropped.
 
 A one-off script converts the current registry (`data/registry` in
 opentelemetry.io at a pinned commit) into the new layout. It is throwaway.
@@ -318,10 +326,9 @@ Manual pass after the script:
 
 - Code layout, schema library, and test approach.
 - Exact shape of `registry.json` and `report.json`.
-- How the Explorer repo is fetched, and how each adapter derives a target name
-  that matches hand-written files.
+- How the Explorer repo is fetched, and how each adapter derives ids.
 - Link-check timeouts, retries and concurrency.
-- Card markup details, as long as the page reads as a copy of today's.
+- Card markup details.
 
 ## Open questions
 
@@ -337,12 +344,11 @@ These do not block the prototype.
 
 ## Decisions made without explicit confirmation
 
-- Checks apply per option: one bad option does not hide a target that still
-  has a good one.
-- There is no `website` field. Every link belongs to an option.
-- Old descriptions are kept as notes only for links into shared repos.
+- Checks apply per record: one bad record does not hide a card that still has
+  a good one.
+- There is no `website` field. Every link belongs to a record.
 - Checks run weekly, plus on demand as a rescan.
 - The tracking issue holds the "first failed" date.
 - Explorer data is read from its repo, not its website.
-- Java modules are grouped by the Explorer's display name.
+- Java agent modules are merged per Maven artifact.
 - The build fails, keeping the last deploy, when a data source is unreachable.
