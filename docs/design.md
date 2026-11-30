@@ -292,7 +292,9 @@ counts beside the results, and the results as one table.
   `kind:application`. Picking a filter in the rail writes it into the box, and
   typing or deleting one in the box presses or releases the rail. A qualifier
   that filters is coloured in the box; one that is misspelt or unfinished
-  stays plain, which is how a mistake shows. The address
+  stays plain, which is how a mistake shows. A filter can hold several values,
+  written `language:java,python` and ticked together in the rail; an entry has
+  to match any one of them, and the filters still narrow each other. The address
   keeps `?s=`, `?language=`, `?tier=` and `?kind=` as separate parameters, so
   old links work.
 - **No framework:** plain CSS and the system fonts. Search is client-side with

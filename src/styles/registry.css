@@ -351,9 +351,30 @@ a {
 }
 
 .facet button[aria-pressed='true'] {
+  font-weight: 600;
+}
+
+/* "All" clears a filter. It is marked while nothing else is ticked. */
+.facet button[data-value='all'][aria-pressed='true'] {
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--line);
-  font-weight: 600;
+}
+
+/* Every other option can be ticked together with its neighbours, so it carries a tick box. */
+.facet button:not([data-value='all'])::before {
+  content: '';
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+  border: 1.5px solid var(--dot-grey);
+  border-radius: 0.1875rem;
+  background: var(--surface) center / 0.75rem no-repeat;
+}
+
+.facet button[aria-pressed='true']:not([data-value='all'])::before {
+  border-color: var(--otel-blue);
+  background-color: var(--otel-blue);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.5 6.5 2.5 2.5 4.5-5.5'/%3E%3C/svg%3E");
 }
 
 .facet button[data-empty]:not([aria-pressed='true']) {
@@ -409,8 +430,14 @@ a {
     background: var(--surface);
   }
 
-  .facet button[aria-pressed='true'] {
+  .facet button[aria-pressed='true'],
+  .facet button[data-value='all'][aria-pressed='true'] {
     box-shadow: inset 0 0 0 2px var(--otel-blue);
+  }
+
+  /* As chips, the ring says what is ticked. */
+  .facet button:not([data-value='all'])::before {
+    display: none;
   }
 
   .facet .n {

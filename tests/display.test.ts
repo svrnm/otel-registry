@@ -165,3 +165,33 @@ test('the search box colours a qualifier only when it filters, and keeps every c
   assert.equal(got.map((p) => p.text).join(''), text);
   assert.deepEqual(got.filter((p) => p.filters).map((p) => p.text), ['language:python', 'kind:app']);
 });
+
+test('a filter can hold several values, and an entry has to match any one of them', async () => {
+  const { parseQuery, formatQuery, pieces, toggle } = await import('../src/scripts/search.ts');
+  const js = { language: 'js', kind: 'library', tiers: ['native', 'otel'] };
+  assert.equal(matches(js, { language: 'java,js' }), true);
+  assert.equal(matches(js, { language: 'java,python' }), false);
+  assert.equal(matches(js, { tier: 'third-party,otel' }), true);
+  // Filters still narrow each other: any of these languages, and any of these kinds of support.
+  assert.equal(matches(js, { language: 'java,js', tier: 'third-party' }), false);
+
+  // Typed with commas, or by repeating the qualifier; said once however it was typed.
+  assert.deepEqual(parseQuery('kafka language:java,python'), { s: 'kafka', language: 'java,python' });
+  assert.deepEqual(parseQuery('language:java lang:py language:java'), { language: 'java,python' });
+  assert.equal(formatQuery({ language: 'js,python', tier: 'native,otel' }), 'language:javascript,python support:native,opentelemetry');
+  assert.deepEqual(parseQuery(formatQuery({ s: 'x', language: 'js,python' })), { s: 'x', language: 'js,python' });
+
+  // A value that is wrong or unfinished is left out; the ones that are right still filter, and only they are coloured.
+  assert.deepEqual(parseQuery('language:java,pyhton'), { language: 'java' });
+  assert.deepEqual(parseQuery('language:java,'), { language: 'java' });
+  const text = 'x language:java,pyhton,go kind:nope';
+  assert.equal(pieces(text).map((p) => p.text).join(''), text);
+  assert.deepEqual(pieces(text).filter((p) => p.filters).map((p) => p.text), ['language:java', ',go']);
+
+  // What a click in the rail does: add a value, take it away again, or clear the filter.
+  assert.equal(toggle(undefined, 'java'), 'java');
+  assert.equal(toggle('java', 'python'), 'java,python');
+  assert.equal(toggle('java,python', 'java'), 'python');
+  assert.equal(toggle('python', 'python'), undefined);
+  assert.equal(toggle('java,python', 'all'), undefined);
+});

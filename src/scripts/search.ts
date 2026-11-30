@@ -60,39 +60,65 @@ function valueOf(values: Record<string, string[]>, typed: string): string | unde
   return typed && starting.length === 1 ? starting[0] : undefined;
 }
 
-/** A typed word that is a qualifier: which filter, and which value if it names one. */
-function qualifierOf(token: string): { key: (typeof KEYS)[number]; value?: string } | undefined {
+/** The values a filter holds. Several are written with commas, and an entry has to match any one. */
+const picked = (v?: string): string[] => (v ? v.split(',').filter(Boolean) : []);
+
+/** A typed word that is a qualifier: which filter, and for each value typed, what it stands for if anything. */
+function qualifierOf(token: string) {
   const [, name, typed] = /^([a-z]+):(.*)$/i.exec(token) ?? [];
   const key = name && KEYS.find((k) => QUALIFIERS[k].names.includes(name.toLowerCase()));
-  return key ? { key, value: valueOf(QUALIFIERS[key].values, typed.toLowerCase()) } : undefined;
+  if (!key) return undefined;
+  return { key, name: `${name}:`, parts: typed.split(',').map((text) => ({ text, value: valueOf(QUALIFIERS[key].values, text.toLowerCase()) })) };
 }
 
 /**
  * Reads what is in the search box: the words to search for, and the filters typed as
- * qualifiers. A qualifier that is unfinished or names nothing is left out of both, so the
- * list does not empty while one is being typed. Any other word with a colon is just a word:
+ * qualifiers. A value that is unfinished or names nothing is left out of both, so the list
+ * does not empty while one is being typed. Any other word with a colon is just a word:
  * "io.grpc:grpc-core" is a Maven id.
  */
 export function parseQuery(text: string): Filters {
-  const out: Filters = {};
+  const found: Record<(typeof KEYS)[number], string[]> = { language: [], tier: [], kind: [] };
   const rest: string[] = [];
   for (const token of text.split(/\s+/).filter(Boolean)) {
     const q = qualifierOf(token);
     if (!q) rest.push(token);
-    else if (q.value) out[q.key] = q.value;
+    else for (const { value } of q.parts) if (value && !found[q.key].includes(value)) found[q.key].push(value);
   }
-  return { ...(rest.length ? { s: rest.join(' ') } : {}), ...out };
+  return { ...(rest.length ? { s: rest.join(' ') } : {}), ...Object.fromEntries(KEYS.filter((k) => found[k].length).map((k) => [k, found[k].join(',')])) };
 }
 
-/** The box's text cut into words and gaps, each word marked if it is a qualifier that filters. */
+/**
+ * The box's text cut into pieces, each marked if it is part of a qualifier that filters:
+ * the name, and each value that is understood. Joined, the pieces are the text again.
+ */
 export function pieces(text: string): { text: string; filters: boolean }[] {
-  return text.split(/(\s+)/).filter(Boolean).map((t) => ({ text: t, filters: !!qualifierOf(t)?.value }));
+  const cut = text.split(/(\s+)/).filter(Boolean).flatMap((token) => {
+    const q = qualifierOf(token);
+    if (!q?.parts.some((p) => p.value)) return [{ text: token, filters: false }];
+    return [{ text: q.name, filters: true }, ...q.parts.map((p, i) => ({ text: (i ? ',' : '') + p.text, filters: !!p.value }))];
+  });
+  // Neighbours of the same kind become one piece, so that "language:java" is coloured as one.
+  return cut.reduce<{ text: string; filters: boolean }[]>((out, p) => {
+    const last = out.at(-1);
+    if (last && last.filters === p.filters && p.filters) last.text += p.text;
+    else out.push({ ...p });
+    return out;
+  }, []);
 }
 
 /** The same thing the other way round: what the search box says for these filters. */
 export function formatQuery(f: Filters): string {
-  const qualifier = (key: (typeof KEYS)[number]) => f[key] && `${QUALIFIERS[key].names[0]}:${QUALIFIERS[key].values[f[key]!]?.[0] ?? f[key]}`;
+  const qualifier = (key: (typeof KEYS)[number]) =>
+    f[key] && `${QUALIFIERS[key].names[0]}:${picked(f[key]).map((v) => QUALIFIERS[key].values[v]?.[0] ?? v).join(',')}`;
   return [f.s, ...KEYS.map(qualifier)].filter(Boolean).join(' ');
+}
+
+/** What a click on a filter option does to that filter: adds the value, takes it away again, or clears it. */
+export function toggle(current: string | undefined, value: string): string | undefined {
+  if (value === 'all') return undefined;
+  const now = picked(current);
+  return (now.includes(value) ? now.filter((v) => v !== value) : [...now, value]).join(',') || undefined;
 }
 
 interface SearchEntry {
@@ -170,7 +196,8 @@ interface Meta {
 }
 
 export function matches(entry: Meta, f: Filters): boolean {
-  return (!f.language || entry.language === f.language) && (!f.kind || entry.kind === f.kind) && (!f.tier || entry.tiers.includes(f.tier));
+  const any = (wanted: string | undefined, has: (v: string) => boolean) => !wanted || picked(wanted).some(has);
+  return any(f.language, (v) => v === entry.language) && any(f.kind, (v) => v === entry.kind) && any(f.tier, (v) => entry.tiers.includes(v));
 }
 
 /** How many entries one option of a filter would show, given the search and the other filters. */
@@ -242,7 +269,8 @@ function init() {
     for (const [key, buttons] of options) {
       for (const button of buttons) {
         const n = countWith(metas, filters, key, button.dataset.value!);
-        button.setAttribute('aria-pressed', String(button.dataset.value === (filters[key] ?? 'all')));
+        const value = button.dataset.value!;
+        button.setAttribute('aria-pressed', String(value === 'all' ? !filters[key] : picked(filters[key]).includes(value)));
         button.toggleAttribute('data-empty', n === 0);
         button.querySelector('.n')!.textContent = String(n);
       }
@@ -256,7 +284,7 @@ function init() {
     document.getElementById(`${key}Filter`)!.addEventListener('click', async (ev) => {
       const item = (ev.target as HTMLElement).closest<HTMLElement>('[data-value]');
       if (!item) return;
-      filters[key] = item.dataset.value === 'all' ? undefined : item.dataset.value;
+      filters[key] = toggle(filters[key], item.dataset.value!);
       write(formatQuery(filters));
       await apply();
       // The rail stays in view while the list scrolls, so bring a filtered list back to its top.

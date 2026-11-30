@@ -73,7 +73,8 @@ const TIER_MEANS: Record<string, string> = {
         </form>
         <p class="search__hint">
           Search by name, package, licence or anything else in the table. Filters you pick appear here as words such as{' '}
-          <code class="q">language:python</code>, and can be typed the same way. A filter that is understood is coloured. Try
+          <code class="q">language:python</code> or <code class="q">language:java,python</code>, and can be typed the same way. A filter
+          that is understood is coloured. Try
           {['redis', 'kafka language:python', 'native cncf'].map((q, i, all) => (
             <Fragment>{i === all.length - 1 ? ' or ' : ' '}<button type="button" class="linklike" data-example={q}>{q}</button>{i < all.length - 2 ? ',' : ''}</Fragment>
           ))}.
