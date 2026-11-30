@@ -1,0 +1,8 @@
+{
+ "name": "opentelemetry-instrumentation-sidekiq",
+ "licenses": [
+  "Apache-2.0"
+ ],
+ "source_code_uri": "https://github.com/open-telemetry/opentelemetry-ruby-contrib/tree/opentelemetry-instrumentation-sidekiq/v0.29.0/instrumentation/sidekiq",
+ "homepage_uri": "https://github.com/open-telemetry/opentelemetry-ruby-contrib"
+}

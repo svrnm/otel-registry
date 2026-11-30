@@ -1,0 +1,18 @@
+{
+ "items": [
+  {
+   "items": [
+    {
+     "catalogEntry": {
+      "id": "MassTransit",
+      "version": "9.3.1-develop.246",
+      "projectUrl": "https://massient.com/",
+      "licenseExpression": "",
+      "listed": true
+     }
+    }
+   ]
+  }
+ ],
+ "_lastPageInline": false
+}

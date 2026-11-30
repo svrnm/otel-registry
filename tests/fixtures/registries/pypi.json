@@ -1,0 +1,18 @@
+{
+ "info": {
+  "name": "openinference-instrumentation-openai",
+  "license": null,
+  "license_expression": "Apache-2.0",
+  "classifiers": [
+   "License :: OSI Approved :: Apache Software License"
+  ],
+  "project_urls": {
+   "Homepage": "https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-openai"
+  },
+  "home_page": null,
+  "requires_dist": [
+   "openai>=2.8.0; extra == \"instruments\""
+  ],
+  "yanked": false
+ }
+}
