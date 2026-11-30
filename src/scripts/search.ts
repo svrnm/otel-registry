@@ -2,6 +2,7 @@
 // exported for tests; everything touching the DOM runs only in a browser.
 import MiniSearch from 'minisearch';
 import { heading, optionLabel, ownerOf } from '../registry/display.ts';
+import { languageOf } from '../registry/ids.ts';
 
 export interface Filters {
   s?: string;
@@ -47,16 +48,16 @@ function init() {
     if (!index) {
       const entries: any[] = await (await fetch(list.dataset.source!)).json();
       index = new MiniSearch({
-        fields: ['heading', 'target', 'language', 'labels', 'owners'],
-        searchOptions: { prefix: true, fuzzy: 0.2, boost: { heading: 4, target: 2, labels: 2 }, combineWith: 'AND' },
+        fields: ['heading', 'id', 'language', 'labels', 'owners'],
+        searchOptions: { prefix: true, fuzzy: 0.2, boost: { heading: 4, id: 2, labels: 2 }, combineWith: 'AND' },
       });
       index.addAll(
         // The registry has no ids; a card and its entry share a position.
         entries.map((e, i) => ({
           id: i,
           heading: heading(e),
-          target: e.target.replace(/^https?:\/\//, ''),
-          language: e.language ?? 'application',
+          id: e.instruments,
+          language: languageOf(e.instruments) ?? '',
           labels: e.options.map((o: any) => optionLabel(o)).join(' '),
           owners: e.options.map((o: any) => ownerOf(o.repo) ?? '').join(' '),
         })),

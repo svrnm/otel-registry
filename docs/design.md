@@ -98,83 +98,92 @@ same JSON later, and the page can be deleted.
 
 ## Data model
 
-Revised 2026-11-27 after the first prototype: entries were identified by file
-name, which let one library appear under several names, and the output repeated
-facts that follow from its links.
+Revised twice after the first prototype. Entries were first identified by file
+name, which let one library appear under several names. They were then
+identified by a hand-picked link to what they instrument, which nothing could
+verify. The model below replaces both.
 
-One file per instrumented thing. An entry is identified by its **target**: the
-most specific stable link to what is instrumented. That is its own repository
-when it has one, otherwise its package, docs or product page. Files and
-Explorer items with the same target and language are one entry.
+**Everything is identified the way its own ecosystem identifies it:**
+`<type>:<name>`, for example `npm:@nestjs/core`, `gem:rails`,
+`maven:redis.clients:jedis`. Things in no package ecosystem use where they do
+live: `github:<owner>/<repo>`, or `web:<slug>` for a closed product.
 
-```
-data/libraries/<language>/<file>.yml
-data/applications/<file>.yml
-data/explorer.yml
-```
+**One record per instrumentation, and the path is the id:**
+`data/<type>/<name>.yml`. A package cannot be listed twice.
 
-The folder gives the language, or says it is an application. The file name
-carries no meaning.
+**A record says what it instruments**, as another id:
 
 ```yaml
-target: https://github.com/nestjs/nest
-options:
-  - tier: third-party
-    repo: https://github.com/pragmaticivan/nestjs-otel
+# data/npm/nestjs-otel.yml
+instruments: npm:@nestjs/core
 ```
 
-### Hand-written fields
+- It is left out where the registry declares it (PyPI does); the file is then
+  empty or a comment.
+- A record with no `instruments`, and none declared, is native support: the
+  package emits telemetry itself.
+- **A card is everything with the same `instruments` id.** Nobody has to find
+  or edit another contributor's file.
 
-| Field | Level | Required | Meaning |
-|---|---|---|---|
-| `target` | file | yes | Link to what is instrumented |
-| `name` | file | only when the target is not a GitHub repository | What to call it |
-| `tier` | option | yes | `native`, `first-party`, `otel` or `third-party` |
-| `repo` | option | one of `repo` or `docs`, except for `native` | Source repository of this option |
-| `docs` | option | one of `repo` or `docs`, except for `native` | Page explaining how to enable telemetry |
-| `package` | option | no | `<ecosystem>:<name>` |
-| `license` | option | no | SPDX identifier, or `proprietary`. Only when it cannot be detected |
+### Fields
 
-There are no titles, descriptions or notes: they mostly restated the name.
-Unknown fields fail validation.
+| Field | When |
+|---|---|
+| `instruments` | What this instruments. Absent for native support and where the registry declares it |
+| `docs` | Optional; expected for native support and applications |
+| `name` | Only for `web` records |
+| `tier`, `license`, `repo` | Overrides, when what is inferred is wrong |
 
-### Tiers
+Unknown fields fail validation. There are no titles or descriptions.
 
-- **native**: the app or library itself emits OpenTelemetry telemetry. Needs
-  no `repo`, because it lives in the target.
-- **first-party**: a plugin or instrumentation library maintained by the
-  project that owns the instrumented app or library.
-- **otel**: the option lives in the `open-telemetry` GitHub org.
+### Tiers, inferred
+
+- **native**: the record instruments itself.
+- **first-party**: the instrumentation and what it instruments share a GitHub
+  owner.
+- **otel**: the repository is in an OpenTelemetry org, or the package is in a
+  namespace only the project can publish under (`@opentelemetry/` on npm,
+  `OpenTelemetry.` on NuGet, `open-telemetry/` on Packagist).
 - **third-party**: everything else.
 
-Options are ordered by tier, then alphabetically.
+On the first run this reproduced the earlier hand-written tier for 333 of 354
+records. Ownership cannot be compared where the instrumented id is a Maven
+artifact, since Maven Central gives no repository; those few carry a written
+`tier`.
 
-### Closed source
-
-Only `applications/` entries may be closed source. Their target is the product
-page and their options give a `docs` link and `license: proprietary`.
-
-### Explorer items
-
-The Explorer lists OpenTelemetry-maintained instrumentation by package. Its
-Java data says what each one instruments; `data/explorer.yml` says it for the
-rest, as `<ecosystem>/<explorer name>: <target>`. An item with no known target
-is shown under its own repository until someone maps it.
-
-### Output
-
-`registry.json` carries facts only: `target`, `name` where one is needed,
-`language` or `category: application`, `cncf`, and per option `tier`, `repo`,
-`docs`, `package` and `license`. Headings, labels and maintainers are derived
-from the links where they are shown.
-
-### Inferred at build time, never stored
+### Asked at build time, never stored
 
 | Fact | Source |
 |---|---|
-| Licence | GitHub licence detection for the option's repo, or the target for native support |
-| CNCF project and its level | The CNCF landscape file, matched by the target's repo or org |
-| Archived, moved or missing repo | GitHub |
+| The package exists; its repository, licence, deprecation | The registry of its type |
+| What a Python package instruments | PyPI |
+| Archived or missing repository; licence where the registry has none | GitHub |
+| CNCF project and its level | The CNCF landscape, by the repository of what is instrumented |
+
+Existence is a metadata request to the registry, never an install.
+
+### Explorer items
+
+The Explorer's records become the same shape: Python and JavaScript items are
+`pypi:` and `npm:` ids, .NET items `nuget:` ids, and Java agent modules
+`javaagent:` ids, with modules for one Maven artifact merged. What they
+instrument comes from the Explorer where it says, and from `data/explorer.yml`
+where it does not.
+
+### Output
+
+`registry.json` is a list of `{ instruments, name?, cncf?, options }`, where an
+option is `{ package?, tier, repo?, docs?, license? }`. A native option has no
+`package`: it is the entry itself. Headings, languages and links to registry
+pages follow from the ids and are derived on the page.
+
+### Known limits
+
+- A library published as several packages (`langchain` and `langchain-core`)
+  becomes several cards.
+- Platform signals such as Android ANR have nothing to name; each is its own
+  card.
+- C++ and Swift have no dominant registry, so most of those ids are `github:`.
 
 ## Build
 
