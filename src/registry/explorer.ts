@@ -50,17 +50,20 @@ function java(dir: string): ExplorerRecord[] {
   const version = latest(list(base));
   if (!version) return [];
   const modules: any[] = (yaml(join(base, version, 'instrumentation.yaml')).libraries ?? []).filter((m: any) => m.name && m.source_path);
-  const groups = new Map<string, { name: string; instruments?: Id; paths: string[] }>();
+  const groups = new Map<string, { name: string; first: string; instruments?: Id; paths: string[] }>();
   for (const m of modules) {
     const name = String(m.name).replace(/-\d+(\.\d+)*$/, '');
     const instruments = mavenId((m.javaagent_target_versions ?? [])[0]);
     const key = instruments ?? name;
-    const g = groups.get(key) ?? { name, instruments, paths: [] };
+    const g = groups.get(key) ?? { name, first: String(m.name), instruments, paths: [] };
     g.paths.push(m.source_path);
     groups.set(key, g);
   }
+  // Two artifacts can share a base name (okhttp 2 and okhttp 3); those keep their module name.
+  const count = new Map<string, number>();
+  for (const g of groups.values()) count.set(g.name, (count.get(g.name) ?? 0) + 1);
   return [...groups.values()].map((g) => ({
-    id: `javaagent:${g.name}` as Id,
+    id: `javaagent:${count.get(g.name)! > 1 ? g.first : g.name}` as Id,
     ...(g.instruments ? { instruments: g.instruments } : {}),
     repo: `${GITHUB}/open-telemetry/opentelemetry-java-instrumentation/tree/main/${commonParent(g.paths)}`,
   }));

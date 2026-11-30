@@ -76,3 +76,19 @@ test('a malformed explorer map is an error that names the file', () => {
     rmSync(dir, { recursive: true });
   }
 });
+
+test('java: two artifacts whose modules share a base name still get distinct ids', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'explorer-'));
+  try {
+    cpSync(FIX, dir, { recursive: true });
+    writeFileSync(join(dir, 'java/javaagent/v2.34.0/instrumentation.yaml'), [
+      'libraries:',
+      '  - { name: okhttp-2.2, source_path: instrumentation/okhttp/okhttp-2.2, javaagent_target_versions: ["com.squareup.okhttp:okhttp:[2.2,3)"] }',
+      '  - { name: okhttp-3.0, source_path: instrumentation/okhttp/okhttp-3.0, javaagent_target_versions: ["com.squareup.okhttp3:okhttp:[3.0,)"] }',
+    ].join('\n'));
+    const r = readExplorer(dir).filter((x) => x.id.startsWith('javaagent:'));
+    assert.deepEqual(r.map((x) => [x.id, x.instruments]), [['javaagent:okhttp-2.2', 'maven:com.squareup.okhttp:okhttp'], ['javaagent:okhttp-3.0', 'maven:com.squareup.okhttp3:okhttp']]);
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});
