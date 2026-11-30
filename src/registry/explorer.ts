@@ -1,42 +1,29 @@
-// OTel-owned options, generated from the Ecosystem Explorer's registry data.
-// The Explorer's layout is not a published contract: each ecosystem has its own
-// small adapter, and an ecosystem that yields nothing fails the build.
+// OpenTelemetry-maintained instrumentation, read from the Ecosystem Explorer's registry data
+// and put into the same form as hand-written records: an id, and the id of what it instruments.
+// The Explorer's layout is not a published contract: each ecosystem has its own small adapter,
+// and an ecosystem that yields nothing fails the build.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { load } from 'js-yaml';
-import { EXPLORER_MAP } from './targets.ts';
+import { parseId } from './ids.ts';
+import type { Id } from './ids.ts';
+import { EXPLORER_MAP } from './records.ts';
 
-/** One OTel-owned instrumentation as the Explorer lists it. `link` is what the Explorer says it instruments. */
-export interface GeneratedItem {
-  ref: string; // '<ecosystem>/<explorer name>', the key used in data/explorer.yml
-  language: string;
-  name: string;
-  link?: string;
-  option: { tier: 'otel'; repo: string; package?: string };
-}
-
-/** An item with its target settled. `known` is false when nothing says what it instruments. */
-export interface GeneratedTarget extends GeneratedItem {
-  target: string;
-  known: boolean;
+export interface ExplorerRecord {
+  id: Id;
+  instruments?: Id;
+  repo: string;
 }
 
 const EXPLORER_REPO = 'https://github.com/open-telemetry/opentelemetry-ecosystem-explorer';
 const GITHUB = 'https://github.com';
 
-export function slug(s: string): string {
-  return s
-    .toLowerCase()
-    .replace(/[^a-z0-9.]+/g, '-')
-    .replace(/^[-.]+|[-.]+$/g, '');
-}
-
 const byVersion = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
 const list = (dir: string) => (existsSync(dir) ? readdirSync(dir) : []);
 const latest = (names: string[]) => names.filter((n) => /^v\d/.test(n)).sort(byVersion).pop();
 const yaml = (file: string) => load(readFileSync(file, 'utf8')) as any;
-const isUrl = (s: unknown): s is string => typeof s === 'string' && /^https?:\/\/\S+$/.test(s);
+const pypiName = (s: string) => s.toLowerCase().replace(/[._-]+/g, '-');
 
 function commonParent(paths: string[]): string {
   const parts = paths.map((p) => p.split('/'));
@@ -50,78 +37,78 @@ function commonParent(paths: string[]): string {
   return first.slice(0, n).join('/');
 }
 
-function java(dir: string): GeneratedItem[] {
+/** "org.springframework:spring-webmvc:[3.1,6)" is a Maven artifact; "Java 8+" is not. */
+function mavenId(target: unknown): Id | undefined {
+  const m = typeof target === 'string' ? /^([\w.-]+\.[\w.-]+):([\w.-]+)(?::|$)/.exec(target.trim()) : null;
+  return m ? `maven:${m[1]}:${m[2]}` : undefined;
+}
+
+// The Java agent splits one library over several modules by version range (jedis-1.4, jedis-4.0).
+// Modules for the same Maven artifact are one record, named without the version.
+function java(dir: string): ExplorerRecord[] {
   const base = join(dir, 'java', 'javaagent');
   const version = latest(list(base));
   if (!version) return [];
-  const modules: any[] = yaml(join(base, version, 'instrumentation.yaml')).libraries ?? [];
-  const groups = new Map<string, any[]>();
+  const modules: any[] = (yaml(join(base, version, 'instrumentation.yaml')).libraries ?? []).filter((m: any) => m.name && m.source_path);
+  const groups = new Map<string, { name: string; instruments?: Id; paths: string[] }>();
   for (const m of modules) {
-    if (!m.display_name || !m.source_path) continue;
-    groups.set(m.display_name, [...(groups.get(m.display_name) ?? []), m]);
+    const name = String(m.name).replace(/-\d+(\.\d+)*$/, '');
+    const instruments = mavenId((m.javaagent_target_versions ?? [])[0]);
+    const key = instruments ?? name;
+    const g = groups.get(key) ?? { name, instruments, paths: [] };
+    g.paths.push(m.source_path);
+    groups.set(key, g);
   }
-  return [...groups].map(([name, ms]) => {
-    const link = ms.map((m) => m.library_link).find(isUrl);
-    return {
-      ref: `java/${slug(name)}`,
-      language: 'java',
-      name,
-      ...(link ? { link } : {}),
-      option: {
-        tier: 'otel' as const,
-        repo: `${GITHUB}/open-telemetry/opentelemetry-java-instrumentation/tree/main/${commonParent(ms.map((m) => m.source_path))}`,
-      },
-    };
-  });
+  return [...groups.values()].map((g) => ({
+    id: `javaagent:${g.name}` as Id,
+    ...(g.instruments ? { instruments: g.instruments } : {}),
+    repo: `${GITHUB}/open-telemetry/opentelemetry-java-instrumentation/tree/main/${commonParent(g.paths)}`,
+  }));
 }
 
 /** JavaScript and Python share a layout: <ecosystem>/<package>/<version>.yaml */
-function packages(dir: string, ecosystem: string, language: string, prefix: RegExp, pkg: (p: any) => string | undefined): GeneratedItem[] {
+function packages(dir: string, ecosystem: string, read: (p: any, dirName: string) => { id: Id; instruments?: Id }): ExplorerRecord[] {
   const base = join(dir, ecosystem);
-  const out: GeneratedItem[] = [];
+  const out: ExplorerRecord[] = [];
   for (const name of list(base)) {
     const version = latest(list(join(base, name)).map((f) => f.replace(/\.ya?ml$/, '')));
     if (!version) continue;
     const p = yaml(join(base, name, `${version}.yaml`));
     if (!p?.repository || !p?.source_path) continue;
-    const packageName = pkg(p);
-    out.push({
-      ref: `${ecosystem}/${name}`,
-      language,
-      name: name.replace(prefix, '') || name,
-      option: { tier: 'otel', repo: `${GITHUB}/${p.repository}/tree/main/${p.source_path}`, ...(packageName ? { package: packageName } : {}) },
-    });
+    const { id, instruments } = read(p, name);
+    out.push({ id, ...(instruments ? { instruments } : {}), repo: `${GITHUB}/${p.repository}/tree/main/${p.source_path}` });
   }
   return out;
 }
 
-function dotnet(dir: string): GeneratedItem[] {
+function dotnet(dir: string): ExplorerRecord[] {
   const base = join(dir, 'dotnet');
   const version = latest(list(base));
   if (!version) return [];
-  const PREFIX = 'OpenTelemetry.Instrumentation.';
   const modules: any[] = yaml(join(base, version, 'instrumentation.yaml')).modules ?? [];
   return modules
-    .filter((m) => typeof m.name === 'string' && m.name.startsWith(PREFIX))
-    .map((m) => ({
-      ref: `dotnet/${m.name}`,
-      language: 'dotnet',
-      name: m.name.slice(PREFIX.length),
-      option: { tier: 'otel' as const, repo: `${GITHUB}/open-telemetry/opentelemetry-dotnet-contrib/tree/main/src/${m.name}`, package: `nuget:${m.name}` },
-    }));
+    .filter((m) => typeof m.name === 'string' && m.name.startsWith('OpenTelemetry.Instrumentation.'))
+    .map((m) => ({ id: `nuget:${m.name}` as Id, repo: `${GITHUB}/open-telemetry/opentelemetry-dotnet-contrib/tree/main/src/${m.name}` }));
 }
 
-const ADAPTERS: Record<string, (dir: string) => GeneratedItem[]> = {
+const ADAPTERS: Record<string, (dir: string) => ExplorerRecord[]> = {
   java,
   javascript: (dir) =>
-    packages(dir, 'javascript', 'js', /^instrumentation-|-instrumentation$/, (p) => (p.npm_package ? `npm:${p.npm_package}` : undefined)),
-  python: (dir) => packages(dir, 'python', 'python', /^opentelemetry-instrumentation-/, (p) => (p.name ? `pypi:${p.name}` : undefined)),
+    packages(dir, 'javascript', (p, name) => {
+      const target = (p.supported_versions ?? [])[0]?.package;
+      return { id: `npm:${p.npm_package ?? `@opentelemetry/${name}`}`, instruments: target ? `npm:${target}` : undefined };
+    }),
+  python: (dir) =>
+    packages(dir, 'python', (p, name) => {
+      const target = (p.instruments ?? [])[0]?.library;
+      return { id: `pypi:${p.name ?? name}`, instruments: target ? `pypi:${pypiName(target)}` : undefined };
+    }),
   dotnet,
 };
 
 /** registryDir is <explorer checkout>/ecosystem-registry. Throws when an ecosystem yields no items. */
-export function readExplorer(registryDir: string): GeneratedItem[] {
-  const all: GeneratedItem[] = [];
+export function readExplorer(registryDir: string): ExplorerRecord[] {
+  const all: ExplorerRecord[] = [];
   for (const [ecosystem, adapter] of Object.entries(ADAPTERS)) {
     const items = adapter(registryDir);
     if (items.length === 0) {
@@ -129,28 +116,24 @@ export function readExplorer(registryDir: string): GeneratedItem[] {
     }
     all.push(...items);
   }
-  return all.sort((a, b) => a.ref.localeCompare(b.ref));
+  return all.sort((a, b) => a.id.localeCompare(b.id));
 }
 
 /**
- * data/explorer.yml: `<ref>: <target link>` for items where the Explorer does not say what
- * they instrument, or says it differently from the entry they belong to. Empty when missing.
+ * data/explorer.yml: `<instrumentation id>: <id of what it instruments>`, for Explorer items
+ * that do not say, or say it differently. Empty when the file is missing.
  */
-export function readExplorerMap(dataDir: string): Map<string, string> {
+export function readExplorerMap(dataDir: string): Map<Id, Id> {
   const file = join(dataDir, EXPLORER_MAP);
   if (!existsSync(file)) return new Map();
   const raw = (load(readFileSync(file, 'utf8')) ?? {}) as Record<string, unknown>;
-  const bad = Object.entries(raw).filter(([, v]) => !isUrl(v)).map(([k]) => k);
-  if (bad.length) throw new Error(`${EXPLORER_MAP}: not an http(s) link for ${bad.join(', ')}`);
-  return new Map(Object.entries(raw) as [string, string][]);
+  const bad = Object.entries(raw).filter(([k, v]) => !parseId(k) || typeof v !== 'string' || !parseId(v)).map(([k]) => k);
+  if (bad.length) throw new Error(`${EXPLORER_MAP}: both sides must be <type>:<name>; check ${bad.join(', ')}`);
+  return new Map(Object.entries(raw) as [Id, Id][]);
 }
 
-/** The target of an item: the mapped link, else what the Explorer says, else the item's own repo. */
-export function resolveGenerated(items: GeneratedItem[], map: Map<string, string>): GeneratedTarget[] {
-  return items.map((item) => {
-    const target = map.get(item.ref) ?? item.link;
-    return { ...item, target: target ?? item.option.repo, known: !!target };
-  });
+export function applyExplorerMap(records: ExplorerRecord[], map: Map<Id, Id>): ExplorerRecord[] {
+  return records.map((r) => (map.has(r.id) ? { ...r, instruments: map.get(r.id)! } : r));
 }
 
 /** Shallow-clones the Explorer repo into cacheDir and returns its ecosystem-registry path. Throws on failure. */
