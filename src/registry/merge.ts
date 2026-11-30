@@ -26,7 +26,7 @@ export interface RegistryEntry {
   instruments: Id;
   /** Only closed products have one; everything else is called by its id. */
   name?: string;
-  /** Only where the id's package registry does not imply one: read from the repository on GitHub. */
+  /** Only where it is not the one the id's package registry implies: read from the repository on GitHub. */
   language?: string;
   cncf?: CncfLevel;
   /** What the package says about itself in its registry, or its repository on GitHub. Words to search by. */
@@ -76,12 +76,14 @@ export function buildRegistry(items: Instrumentation[], lookup: Lookup, cncf: Ma
     const repoFacts = facts.get(repoKey(repoOf(lookup, e.instruments)) ?? '');
     const about = (own && own !== 'unknown' ? own.about : undefined) ?? (typeOf(e.instruments) === 'github' && repoFacts && repoFacts !== 'unknown' ? repoFacts.description : undefined);
     if (about) e.about = about;
-    if (!languageOf(e.instruments) && kindOf(e) === 'library') {
+    if (kindOf(e) === 'library') {
       const key = repoKey(repoOf(lookup, e.instruments)) ?? '';
       const named = OTEL_REPO.exec(key)?.[1];
       const repo = facts.get(key);
-      if (named) e.language = NAMED[named] ?? named;
-      else if (repo && repo !== 'unknown' && repo.language) e.language = languageCode(repo.language);
+      const implied = languageOf(e.instruments);
+      // The repository's name comes first: Maven says Java for an Android module.
+      const language = named ? (NAMED[named] ?? named) : !implied && repo && repo !== 'unknown' && repo.language ? languageCode(repo.language) : undefined;
+      if (language && language !== implied) e.language = language;
     }
     e.options.sort((a, b) => TIERS.indexOf(a.tier) - TIERS.indexOf(b.tier) || compare(a.package ? nameOf(a.package) : '', b.package ? nameOf(b.package) : ''));
   }

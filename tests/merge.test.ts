@@ -102,6 +102,18 @@ test('an OpenTelemetry repository says its language in its name, which beats wha
   assert.deepEqual(buildRegistry([module, android], noLookup, noCncf, [], facts).map((e) => e.language), ['kotlin', 'cpp']);
 });
 
+test('the language in an OpenTelemetry repository\'s name also beats the one a package registry implies', () => {
+  const self = { self: true, how: 'itself', tier: 'otel', file: undefined } as const;
+  const anr = item('maven:io.opentelemetry.android.instrumentation:anr', { instruments: 'maven:io.opentelemetry.android.instrumentation:anr', ...self });
+  const jmx = item('maven:io.opentelemetry.instrumentation:opentelemetry-jmx-metrics', { instruments: 'maven:io.opentelemetry.instrumentation:opentelemetry-jmx-metrics', ...self });
+  const l = new Map<Id, any>([
+    ['maven:io.opentelemetry.android.instrumentation:anr', { exists: true, repo: 'https://github.com/open-telemetry/opentelemetry-android' }],
+    ['maven:io.opentelemetry.instrumentation:opentelemetry-jmx-metrics', { exists: true, repo: 'https://github.com/open-telemetry/opentelemetry-java-instrumentation' }],
+  ]);
+  // Maven says Java. Android modules are listed under Kotlin; a Java module needs nothing said.
+  assert.deepEqual(buildRegistry([anr, jmx], l, noCncf, []).map((e) => e.language), ['kotlin', undefined]);
+});
+
 test('an entry carries what its package says about itself, from its registry or from GitHub', () => {
   const pg = item('npm:x-pg', { instruments: 'npm:pg' });
   const k8s = item('github:kubernetes/kubernetes', { instruments: 'github:kubernetes/kubernetes', self: true, how: 'itself', tier: 'native' });

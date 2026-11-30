@@ -75,6 +75,14 @@ export function parsePackage(type: string, json: unknown): PackageInfo {
   return clean(PARSERS[type](json));
 }
 
+/** What a Maven POM says: the repository named under <scm>, and its description. */
+export function parsePom(xml: string): PackageInfo {
+  const scm = /<scm>([\s\S]*?)<\/scm>/.exec(xml)?.[1] ?? '';
+  // A module of a larger build may name its own folder, in whatever form its build tool writes.
+  const repo = [...scm.matchAll(/<(?:url|connection|developerConnection)>([^<]+)</g)].map((m) => toGithub(m[1])?.split('/').slice(0, 5).join('/')).find(Boolean);
+  return clean({ exists: true, repo, about: said(/<description>([^<]+)/.exec(xml)?.[1]) });
+}
+
 const ENDPOINTS: Record<string, (name: string) => string> = {
   npm: (n) => `https://registry.npmjs.org/${n.replace('/', '%2F')}/latest`,
   pypi: (n) => `https://pypi.org/pypi/${n}/json`,
@@ -83,7 +91,8 @@ const ENDPOINTS: Record<string, (name: string) => string> = {
   crates: (n) => `https://crates.io/api/v1/crates/${n}`,
   packagist: (n) => `https://repo.packagist.org/p2/${n}.json`,
   nuget: (n) => `https://api.nuget.org/v3/registration5-gz-semver2/${n.toLowerCase()}/index.json`,
-  // Maven Central has no metadata API worth the name; the artifact's metadata file proves it exists.
+  // Maven Central has no metadata API: the artifact's metadata file proves it exists and names
+  // the newest release, whose POM is then read (see ask).
   maven: (n) => { const [group, artifact] = n.split(':'); return `https://repo1.maven.org/maven2/${group.replace(/\./g, '/')}/${artifact}/maven-metadata.xml`; },
 };
 
@@ -104,7 +113,15 @@ async function ask(id: Id, fetchImpl: typeof fetch, retryMs: number): Promise<Pa
       const res = await get(url);
       if (res.status === 404) return { exists: false };
       if (!res.ok) return 'unknown';
-      if (typeOf(id) === 'maven') return { exists: true };
+      if (typeOf(id) === 'maven') {
+        const meta = await res.text();
+        const version = /<release>([^<]+)/.exec(meta)?.[1] ?? /<latest>([^<]+)/.exec(meta)?.[1];
+        if (!version) return { exists: true };
+        const pom = await get(url.replace('maven-metadata.xml', `${version}/${nameOf(id).split(':')[1]}-${version}.pom`));
+        // ponytail: a POM that inherits its <scm> from a parent says nothing here, and parents
+        // are not followed. Such a record states `repo` itself; follow parents if that gets common.
+        return pom.ok ? parsePom(await pom.text()) : pom.status === 404 ? { exists: true } : 'unknown';
+      }
       let json = await res.json();
       // NuGet lists versions in pages and inlines only some of them.
       const last = typeOf(id) === 'nuget' ? json.items?.[json.items.length - 1] : undefined;

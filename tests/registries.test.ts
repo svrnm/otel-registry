@@ -94,11 +94,32 @@ test('lookupAll: nuget follows the last page when it is not inline', async () =>
   assert.deepEqual(r.get('nuget:X'), { exists: true, repo: 'https://github.com/a/b', license: 'MIT' });
 });
 
-test('maven: existence is the artifact metadata file on Maven Central', async () => {
+test('maven: the metadata file proves the artifact exists, and its newest POM says where the source is', async () => {
   assert.equal(endpoint('maven:co.elastic.clients:elasticsearch-java'), 'https://repo1.maven.org/maven2/co/elastic/clients/elasticsearch-java/maven-metadata.xml');
-  const fake = async (url: string | URL | Request) => (String(url).includes('elasticsearch-java') ? new Response('<metadata/>') : new Response('', { status: 404 }));
-  const r = await lookupAll(['maven:co.elastic.clients:elasticsearch-java', 'maven:no.such:thing'], fake as typeof fetch);
-  assert.deepEqual(r.get('maven:co.elastic.clients:elasticsearch-java'), { exists: true });
+  const pages: Record<string, string> = {
+    '/a/b/maven-metadata.xml': '<metadata><versioning><latest>2.0-rc1</latest><release>1.2</release></versioning></metadata>',
+    '/a/b/1.2/b-1.2.pom': '<project><description>Traces\n  widgets</description><scm><connection>scm:git:git@github.com:acme/widgets.git</connection><url>https://example.com</url></scm></project>',
+    // A module of a larger build names its folder; the repository is what is asked about.
+    '/a/module/maven-metadata.xml': '<metadata><versioning><release>3</release></versioning></metadata>',
+    '/a/module/3/module-3.pom': '<project><scm><url>https://github.com/acme/big.git/tracing/module</url></scm></project>',
+    // Says nothing itself: it inherits from a parent, which is not followed.
+    '/a/child/maven-metadata.xml': '<metadata><versioning><release>3</release></versioning></metadata>',
+    '/a/child/3/child-3.pom': '<project><parent><artifactId>p</artifactId></parent></project>',
+    '/a/bare/maven-metadata.xml': '<metadata/>',
+    '/a/down/maven-metadata.xml': '<metadata><versioning><release>1</release></versioning></metadata>',
+  };
+  const fake = async (url: string | URL | Request) => {
+    const u = String(url).replace('https://repo1.maven.org/maven2', '');
+    if (u.includes('/a/down/1/')) return new Response('busy', { status: 503 });
+    return u in pages ? new Response(pages[u]) : new Response('', { status: 404 });
+  };
+  const r = await lookupAll(['maven:a:b', 'maven:a:module', 'maven:a:child', 'maven:a:bare', 'maven:a:down', 'maven:no.such:thing'], fake as typeof fetch, 0);
+  assert.deepEqual(r.get('maven:a:b'), { exists: true, repo: 'https://github.com/acme/widgets', about: 'Traces widgets' });
+  assert.deepEqual(r.get('maven:a:module'), { exists: true, repo: 'https://github.com/acme/big' });
+  assert.deepEqual(r.get('maven:a:child'), { exists: true });
+  assert.deepEqual(r.get('maven:a:bare'), { exists: true });
+  // The repository decides the tier, so a POM that did not answer is no answer at all.
+  assert.equal(r.get('maven:a:down'), 'unknown');
   assert.deepEqual(r.get('maven:no.such:thing'), { exists: false });
 });
 

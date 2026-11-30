@@ -145,9 +145,10 @@ Unknown fields fail validation. There are no titles or descriptions.
 - **third-party**: everything else.
 
 On the first run this reproduced the earlier hand-written tier for 333 of 354
-records. Ownership cannot be compared where the instrumented id is a Maven
-artifact, since Maven Central gives no repository; those few carry a written
-`tier`.
+records. For a Maven artifact the repository is read from the `<scm>` of its
+newest POM. A POM that inherits it from a parent says nothing, and parents are
+not followed; those few records carry a written `repo`, and a written `tier`
+where the instrumented artifact is one of them.
 
 ### Asked at build time, never stored
 
