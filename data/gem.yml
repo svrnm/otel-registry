@@ -1,0 +1,57 @@
+# Ruby gems, named as on rubygems.org.
+# One record per package, in alphabetical order. A name with nothing after it has nothing to
+# add: the package instruments itself, or its registry says what it instruments.
+
+dalli: { docs: https://github.com/petergoldstein/dalli/blob/main/README.md }
+elasticsearch:
+  docs: https://www.elastic.co/guide/en/elasticsearch/client/ruby-api/current/opentelemetry.html
+opentelemetry-instrumentation-action_mailer: { instruments: gem:actionmailer }
+opentelemetry-instrumentation-action_pack: { instruments: gem:actionpack }
+opentelemetry-instrumentation-action_view: { instruments: gem:actionview }
+opentelemetry-instrumentation-active_job: { instruments: gem:activejob }
+opentelemetry-instrumentation-active_model_serializers:
+  instruments: gem:active_model_serializers
+opentelemetry-instrumentation-active_record: { instruments: gem:activerecord }
+opentelemetry-instrumentation-active_storage: { instruments: gem:activestorage }
+opentelemetry-instrumentation-active_support: { instruments: gem:activesupport }
+opentelemetry-instrumentation-anthropic: { instruments: gem:anthropic }
+opentelemetry-instrumentation-aws_lambda:
+opentelemetry-instrumentation-aws_sdk: { instruments: gem:aws-sdk-core }
+opentelemetry-instrumentation-bunny: { instruments: gem:bunny }
+opentelemetry-instrumentation-concurrent_ruby: { instruments: gem:concurrent-ruby }
+opentelemetry-instrumentation-dalli: { instruments: gem:dalli }
+opentelemetry-instrumentation-delayed_job: { instruments: gem:delayed_job }
+opentelemetry-instrumentation-ethon: { instruments: gem:ethon }
+opentelemetry-instrumentation-excon: { instruments: gem:excon }
+opentelemetry-instrumentation-factory_bot: { instruments: gem:factory_bot }
+opentelemetry-instrumentation-faraday: { instruments: gem:faraday }
+opentelemetry-instrumentation-grape: { instruments: gem:grape }
+opentelemetry-instrumentation-graphql: { instruments: gem:graphql }
+opentelemetry-instrumentation-grpc: { instruments: gem:grpc }
+opentelemetry-instrumentation-gruf: { instruments: gem:gruf }
+opentelemetry-instrumentation-http: { instruments: gem:http }
+opentelemetry-instrumentation-http_client: { instruments: gem:httpclient }
+opentelemetry-instrumentation-httpx: { instruments: gem:httpx }
+opentelemetry-instrumentation-koala: { instruments: gem:koala }
+opentelemetry-instrumentation-lmdb: { instruments: gem:lmdb }
+opentelemetry-instrumentation-logger: { instruments: gem:logger }
+opentelemetry-instrumentation-mongo: { instruments: gem:mongo }
+opentelemetry-instrumentation-mysql2: { instruments: gem:mysql2 }
+opentelemetry-instrumentation-net_http: { instruments: gem:net-http }
+opentelemetry-instrumentation-net_ldap: { instruments: gem:net-ldap }
+opentelemetry-instrumentation-pg: { instruments: gem:pg }
+opentelemetry-instrumentation-que: { instruments: gem:que }
+opentelemetry-instrumentation-racecar: { instruments: gem:racecar }
+opentelemetry-instrumentation-rack: { instruments: gem:rack }
+opentelemetry-instrumentation-rails: { instruments: gem:rails }
+opentelemetry-instrumentation-rake: { instruments: gem:rake }
+opentelemetry-instrumentation-rdkafka: { instruments: gem:rdkafka }
+opentelemetry-instrumentation-redis: { instruments: gem:redis }
+opentelemetry-instrumentation-resque: { instruments: gem:resque }
+opentelemetry-instrumentation-restclient: { instruments: gem:rest-client }
+opentelemetry-instrumentation-rspec: { instruments: gem:rspec-core }
+opentelemetry-instrumentation-ruby_kafka: { instruments: gem:ruby-kafka }
+opentelemetry-instrumentation-ruby_llm: { instruments: gem:ruby_llm }
+opentelemetry-instrumentation-sidekiq: { instruments: gem:sidekiq }
+opentelemetry-instrumentation-sinatra: { instruments: gem:sinatra }
+opentelemetry-instrumentation-trilogy: { instruments: gem:trilogy }

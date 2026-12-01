@@ -1,2 +1,0 @@
-instruments: pypi:grpcio
-docs: https://grpc.io/docs/guides/opentelemetry-metrics/

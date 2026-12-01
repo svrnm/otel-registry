@@ -1,0 +1,122 @@
+# What is in no package registry: <owner>/<repository>, or <owner>/<repository>/<path> for one module of a repository.
+# One record per package, in alphabetical order. A name with nothing after it has nothing to
+# add: the package instruments itself, or its registry says what it instruments.
+
+apache/apisix/apisix/plugins/opentelemetry.lua: { instruments: github:apache/apisix }
+api7/aisix: { docs: https://docs.api7.ai/ai-gateway/observability/exporters }
+argoproj/argo-workflows: { docs: https://argo-workflows.readthedocs.io/en/latest/metrics/ }
+Azure/azure-sdk-for-net:
+  docs: https://github.com/Azure/azure-sdk-for-net/blob/main/sdk/core/Azure.Core/samples/Diagnostics.md#opentelemetry-configuration
+backstage/backstage: { docs: https://backstage.io/docs/tutorials/setup-opentelemetry }
+Checkmk/checkmk: { docs: https://checkmk.com/werk/16565 }
+ClickHouse/ClickHouse: { docs: https://clickhouse.com/docs/en/operations/opentelemetry }
+cloudfoundry/cf-deployment:
+  docs: https://github.com/cloudfoundry/cf-deployment/blob/main/operations/experimental/add-otel-collector.yml
+containerd/containerd: { docs: https://github.com/containerd/containerd/blob/main/docs/tracing.md }
+cortexproject/cortex: { docs: https://cortexmetrics.io/docs/guides/tracing/#opentelemetry }
+cri-o/cri-o:
+  docs: https://github.com/cri-o/cri-o/blob/main/docs/crio.conf.5.md#criotracing-table
+dapr/dapr:
+  docs: https://docs.dapr.io/operations/observability/tracing/otel-collector/open-telemetry-collector/
+denoland/deno: { docs: https://docs.deno.com/runtime/fundamentals/open_telemetry/ }
+docker/buildx: { docs: https://docs.docker.com/build/building/opentelemetry/ }
+dotnet/aspnetcore: { docs: https://learn.microsoft.com/aspnet/core/log-mon/metrics/metrics }
+emissary-ingress/emissary: { docs: https://emissary-ingress.dev/docs/3.10/howtos/dist-tracing/ }
+envoyproxy/envoy:
+  docs: https://www.envoyproxy.io/docs/envoy/latest/start/sandboxes/opentelemetry
+ethercrow/opentelemetry-haskell:
+  instruments: language:haskell
+  # GitHub cannot classify the licence file, which is the short Apache notice.
+  license: Apache-2.0
+flipt-io/flipt:
+  docs: https://www.flipt.io/docs/configuration/observability#tracing
+  license: Apache-2.0
+fluentci-io/fluentci-engine:
+  docs: https://github.com/fluentci-io/fluentci-engine#-opentelemetry-tracing
+goharbor/harbor: { docs: https://goharbor.io/docs/edge/administration/distributed-tracing/ }
+grpc/grpc: { docs: https://grpc.io/docs/guides/opentelemetry-metrics/ }
+istio/istio:
+  docs: https://istio.io/latest/docs/tasks/observability/distributed-tracing/opentelemetry/
+jaegertracing/jaeger: { docs: https://www.jaegertracing.io/docs/monitoring/#traces }
+jenkinsci/opentelemetry-plugin:
+  instruments: github:jenkinsci/jenkins
+  docs: https://plugins.jenkins.io/opentelemetry/
+kedacore/keda: { docs: https://keda.sh/docs/latest/integrations/opentelemetry/ }
+keycloak/keycloak: { docs: https://www.keycloak.org/observability/telemetry }
+kgateway-dev/kgateway: { docs: https://kgateway.dev/docs/envoy/latest/observability/otel-stack/ }
+knative/eventing:
+  docs: https://knative.dev/docs/eventing/observability/metrics/collecting-metrics/
+Kong/kong: { docs: https://docs.konghq.com/hub/kong-inc/opentelemetry/ }
+kubernetes/kubernetes:
+  docs: https://kubernetes.io/docs/concepts/cluster-administration/system-traces/
+kubewarden/adm-controller:
+  docs: https://docs.kubewarden.io/admission-controller/latest/en/howtos/telemetry/10-opentelemetry-qs.html
+kumahq/kuma: { docs: https://kuma.io/docs/2.7.x/guides/otel-metrics/ }
+kyverno/kyverno: { docs: https://kyverno.io/docs/monitoring/opentelemetry/ }
+mathworks/OpenTelemetry-Matlab:
+  instruments: language:matlab
+  docs: https://www.mathworks.com/matlabcentral/fileexchange/130979-opentelemetry-matlab
+  tier: first-party
+microcks/microcks: { docs: https://microcks.io/documentation/explanations/monitoring/ }
+moby/buildkit: { docs: https://docs.docker.com/build/building/opentelemetry/ }
+nginx/nginx-otel: { instruments: github:nginx/nginx }
+ocaml-tracing/ocaml-opentelemetry:
+  instruments: language:ocaml
+  # The repository has no licence file; its opam files declare this.
+  license: MIT
+oolong-dev/OpenTelemetry.jl: { instruments: language:julia }
+open-feature/flagd: { docs: https://flagd.dev/reference/monitoring/#opentelemetry }
+open-policy-agent/opa:
+  docs: https://www.openpolicyagent.org/docs/latest/monitoring/#opentelemetry
+open-telemetry/opentelemetry-cpp-contrib/instrumentation/boost_log:
+  instruments: github:boostorg/log
+open-telemetry/opentelemetry-cpp-contrib/instrumentation/glog: { instruments: github:google/glog }
+open-telemetry/opentelemetry-cpp-contrib/instrumentation/httpd: { instruments: github:apache/httpd }
+open-telemetry/opentelemetry-cpp-contrib/instrumentation/log4cxx:
+  instruments: github:apache/logging-log4cxx
+open-telemetry/opentelemetry-cpp-contrib/instrumentation/nginx: { instruments: github:nginx/nginx }
+open-telemetry/opentelemetry-cpp-contrib/instrumentation/otel-webserver-module:
+open-telemetry/opentelemetry-cpp-contrib/instrumentation/spdlog:
+  instruments: github:gabime/spdlog
+open-telemetry/opentelemetry-erlang-contrib/instrumentation/opentelemetry_grpc:
+  instruments: hex:grpc
+open-telemetry/opentelemetry-erlang-contrib/instrumentation/opentelemetry_httpoison:
+  instruments: hex:httpoison
+open-telemetry/opentelemetry-java-instrumentation/instrumentation/jaxrs-client:
+open-telemetry/opentelemetry-java-instrumentation/instrumentation/opentelemetry-extension-kotlin-1.0:
+open-telemetry/opentelemetry-python-genai/instrumentation/opentelemetry-instrumentation-genai-claude-agent-sdk:
+  instruments: pypi:claude-agent-sdk
+open-telemetry/opentelemetry-python-genai/instrumentation/opentelemetry-instrumentation-genai-weaviate-client:
+  instruments: pypi:weaviate-client
+open-telemetry/opentelemetry-swift/Sources/Instrumentation/MetricKit:
+open-telemetry/opentelemetry-swift/Sources/Instrumentation/NetworkStatus:
+open-telemetry/opentelemetry-swift/Sources/Instrumentation/SDKResourceExtension:
+open-telemetry/opentelemetry-swift/Sources/Instrumentation/Sessions:
+open-telemetry/opentelemetry-swift/Sources/Instrumentation/SignPostIntegration:
+open-telemetry/opentelemetry-swift/Sources/Instrumentation/URLSession:
+openfga/openfga:
+  docs: https://openfga.dev/docs/getting-started/setup-openfga/configure-openfga#telemetry
+otterize/network-mapper:
+  docs: https://docs.otterize.com/reference/network-mapper/helm-chart#opentelemetry-exporter-parameters
+payara/Payara:
+  docs: https://docs.payara.fish/community/docs/Technical%20Documentation/MicroProfile/OpenTelemetry%20and%20OpenTracing.html
+  license: EPL-2.0
+plengauer/Thoth: { instruments: language:shell }
+projectcontour/contour: { docs: https://projectcontour.io/docs/main/config/tracing/ }
+roadrunner-server/otel:
+  instruments: github:roadrunner-server/roadrunner
+  docs: https://docs.roadrunner.dev/docs/logging-and-observability/otel
+rust-lang/rustup: { docs: https://rust-lang.github.io/rustup/dev-guide/tracing.html }
+ShekharBhardwaj/AgenticLedger:
+  docs: https://github.com/ShekharBhardwaj/AgenticLedger/tree/main/docs/integrations
+strimzi/strimzi-kafka-operator:
+  docs: https://strimzi.io/docs/operators/latest/deploying#assembly-distributed-tracing-str
+thanos-io/thanos: { docs: https://thanos.io/tip/thanos/tracing.md/#opentelemetry-otlp }
+Therealdk8890/DProvenanceKit: { tier: third-party }
+traefik/traefik: { docs: https://doc.traefik.io/traefik/observability/tracing/opentelemetry/ }
+TykTechnologies/tyk:
+  docs: https://tyk.io/docs/product-stack/tyk-gateway/advanced-configurations/distributed-tracing/open-telemetry/open-telemetry-overview/
+  license: Apache-2.0
+typelevel/otel4s: { instruments: language:scala }
+wyhaines/opentelemetry-api.cr: { instruments: language:crystal }
+yangxikun/opentelemetry-lua: { instruments: language:lua }

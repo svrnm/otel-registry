@@ -7,16 +7,16 @@ import type { CncfLevel } from '../src/registry/facts.ts';
 import type { Finding } from '../src/registry/checks.ts';
 import type { Id } from '../src/registry/ids.ts';
 
-const item = (id: Id, over: Partial<Instrumentation> = {}): Instrumentation => ({ id, file: `${id.replace(':', '/')}.yml`, instruments: 'npm:@nestjs/core', self: false, how: 'written', tier: 'third-party', ...over });
+const item = (id: Id, over: Partial<Instrumentation> = {}): Instrumentation => ({ id, written: true, instruments: 'npm:@nestjs/core', self: false, how: 'written', tier: 'third-party', ...over });
 const lookup = (o: Record<string, PackageInfo>): Lookup => new Map(Object.entries(o) as [Id, PackageInfo][]);
 const noLookup = lookup({});
 const noCncf = new Map<string, CncfLevel>();
-const marked = (file: string): Finding => ({ file, check: 'abandoned', reason: 'archived' });
+const marked = (id: Id): Finding => ({ id, check: 'abandoned', reason: 'archived' });
 
 test('everything that instruments one package is one entry, best tier first', () => {
   const r = buildRegistry([
     item('npm:nestjs-otel', { repo: 'https://github.com/pragmaticivan/nestjs-otel', license: 'Apache-2.0' }),
-    item('npm:@opentelemetry/instrumentation-nestjs-core', { file: undefined, tier: 'otel', how: 'explorer', license: 'Apache-2.0' }),
+    item('npm:@opentelemetry/instrumentation-nestjs-core', { written: undefined, tier: 'otel', how: 'explorer', license: 'Apache-2.0' }),
     item('npm:another-nest-otel', { license: 'MIT' }),
   ], noLookup, noCncf, []);
   assert.deepEqual(r, [{
@@ -48,8 +48,8 @@ test('a closed product keeps its name', () => {
 
 test('a marked record is hidden; an entry with nothing left is absent', () => {
   const a = item('npm:a'), b = item('npm:b');
-  assert.deepEqual(buildRegistry([a, b], noLookup, noCncf, [marked(a.file!)])[0].options.map((o) => o.package), ['npm:b']);
-  assert.deepEqual(buildRegistry([a, b], noLookup, noCncf, [marked(a.file!), marked(b.file!)]), []);
+  assert.deepEqual(buildRegistry([a, b], noLookup, noCncf, [marked(a.id)])[0].options.map((o) => o.package), ['npm:b']);
+  assert.deepEqual(buildRegistry([a, b], noLookup, noCncf, [marked(a.id), marked(b.id)]), []);
 });
 
 test('cncf level comes from the repository of what is instrumented, falls back to its org, and is not shown for OpenTelemetry', () => {
@@ -95,15 +95,15 @@ test('an implementation for a language is listed under that language', () => {
 test('an OpenTelemetry repository says its language in its name, which beats what GitHub measures', () => {
   // GitHub calls opentelemetry-cpp-contrib a Python repository; its name says C++.
   const module = item('github:open-telemetry/opentelemetry-cpp-contrib/instrumentation/otel-webserver-module', {
-    instruments: 'github:open-telemetry/opentelemetry-cpp-contrib/instrumentation/otel-webserver-module', self: true, how: 'itself', tier: 'otel', file: undefined,
+    instruments: 'github:open-telemetry/opentelemetry-cpp-contrib/instrumentation/otel-webserver-module', self: true, how: 'itself', tier: 'otel', written: undefined,
   });
-  const android = item('github:open-telemetry/opentelemetry-android/instrumentation/anr', { instruments: 'github:open-telemetry/opentelemetry-android/instrumentation/anr', self: true, how: 'itself', tier: 'otel', file: undefined });
+  const android = item('github:open-telemetry/opentelemetry-android/instrumentation/anr', { instruments: 'github:open-telemetry/opentelemetry-android/instrumentation/anr', self: true, how: 'itself', tier: 'otel', written: undefined });
   const facts = new Map([['open-telemetry/opentelemetry-cpp-contrib', { exists: true, archived: false, owner: 'open-telemetry', language: 'Python' }]]);
   assert.deepEqual(buildRegistry([module, android], noLookup, noCncf, [], facts).map((e) => e.language), ['kotlin', 'cpp']);
 });
 
 test('the language in an OpenTelemetry repository\'s name also beats the one a package registry implies', () => {
-  const self = { self: true, how: 'itself', tier: 'otel', file: undefined } as const;
+  const self = { self: true, how: 'itself', tier: 'otel', written: undefined } as const;
   const anr = item('maven:io.opentelemetry.android.instrumentation:anr', { instruments: 'maven:io.opentelemetry.android.instrumentation:anr', ...self });
   const jmx = item('maven:io.opentelemetry.instrumentation:opentelemetry-jmx-metrics', { instruments: 'maven:io.opentelemetry.instrumentation:opentelemetry-jmx-metrics', ...self });
   const l = new Map<Id, any>([

@@ -1,0 +1,7 @@
+# CPAN distributions, named as on metacpan.org: Plack-Middleware-OpenTelemetry, not the module name with "::".
+# One record per package, in alphabetical order. A name with nothing after it has nothing to
+# add: the package instruments itself, or its registry says what it instruments.
+
+Mojolicious-Plugin-OpenTelemetry: { instruments: cpan:Mojolicious }
+OpenTelemetry: { instruments: language:perl }
+Plack-Middleware-OpenTelemetry: { instruments: cpan:Plack }

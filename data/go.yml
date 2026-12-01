@@ -1,0 +1,108 @@
+# Go modules and packages, by import path.
+# One record per package, in alphabetical order. A name with nothing after it has nothing to
+# add: the package instruments itself, or its registry says what it instruments.
+
+github.com/connectrpc/otelconnect-go: { instruments: go:github.com/connectrpc/connect-go }
+github.com/Cyprinus12138/otelgin: { instruments: go:github.com/gin-gonic/gin }
+github.com/dnwe/otelsarama: { instruments: go:github.com/IBM/sarama }
+github.com/dubonzi/otelresty: { instruments: go:github.com/go-resty/resty }
+github.com/exaring/otelpgx: { instruments: go:github.com/jackc/pgx }
+github.com/go-pg/pg/extra/pgotel: { instruments: go:github.com/go-pg/pg }
+github.com/gofiber/contrib/v3/otel: { instruments: go:github.com/gofiber/fiber }
+github.com/goyek/x/otelgoyek:
+  instruments: go:github.com/goyek/goyek
+  docs: https://pkg.go.dev/github.com/goyek/x/otelgoyek
+github.com/hertz-contrib/obs-opentelemetry:
+  instruments: go:github.com/cloudwego/hertz
+  docs: https://www.cloudwego.io/docs/hertz/tutorials/third-party/open-telemetry/
+  tier: first-party
+github.com/ibm-messaging/mq-metric-samples/cmd/mq_otel:
+  instruments: go:github.com/ibm-messaging/mq-golang
+github.com/jurabek/otelkafka: { instruments: go:github.com/confluentinc/confluent-kafka-go }
+github.com/krakend/krakend-otel:
+  instruments: go:github.com/krakend/krakend-ce
+  docs: https://www.krakend.io/docs/telemetry/opentelemetry/
+github.com/labstack/echo-otel: { instruments: go:github.com/labstack/echo }
+github.com/mahboubii/grpcmetrics: { instruments: go:google.golang.org/grpc }
+github.com/nhatthm/otelsql: { instruments: go:database/sql }
+github.com/olgasafonova/mcp-otel-go: { tier: third-party }
+github.com/open-telemetry/opentelemetry-go-compile-instrumentation/instrumentation/database/sql:
+  instruments: go:database/sql
+github.com/open-telemetry/opentelemetry-go-compile-instrumentation/instrumentation/github.com/anthropics/anthropic-sdk-go:
+  instruments: go:github.com/anthropics/anthropic-sdk-go
+github.com/open-telemetry/opentelemetry-go-compile-instrumentation/instrumentation/github.com/gin-gonic/gin:
+  instruments: go:github.com/gin-gonic/gin
+github.com/open-telemetry/opentelemetry-go-compile-instrumentation/instrumentation/github.com/openai/openai-go:
+  instruments: go:github.com/openai/openai-go
+github.com/open-telemetry/opentelemetry-go-compile-instrumentation/instrumentation/github.com/redis/go-redis/v9:
+  instruments: go:github.com/redis/go-redis
+github.com/open-telemetry/opentelemetry-go-compile-instrumentation/instrumentation/github.com/segmentio/kafka-go:
+  instruments: go:github.com/segmentio/kafka-go
+github.com/open-telemetry/opentelemetry-go-compile-instrumentation/instrumentation/github.com/sirupsen/logrus:
+  instruments: go:github.com/sirupsen/logrus
+github.com/open-telemetry/opentelemetry-go-compile-instrumentation/instrumentation/go.mongodb.org/mongo-driver/mongo:
+  instruments: go:go.mongodb.org/mongo-driver
+github.com/open-telemetry/opentelemetry-go-compile-instrumentation/instrumentation/google.golang.org/grpc:
+  instruments: go:google.golang.org/grpc
+github.com/open-telemetry/opentelemetry-go-compile-instrumentation/instrumentation/k8s.io/client-go:
+  instruments: go:k8s.io/client-go
+github.com/open-telemetry/opentelemetry-go-compile-instrumentation/instrumentation/log:
+  instruments: go:log
+github.com/open-telemetry/opentelemetry-go-compile-instrumentation/instrumentation/log/slog:
+  instruments: go:log/slog
+github.com/open-telemetry/opentelemetry-go-compile-instrumentation/instrumentation/net/http:
+  instruments: go:net/http
+github.com/open-telemetry/opentelemetry-go-instrumentation:
+  instruments: go:github.com/segmentio/kafka-go
+github.com/raito-io/neo4j-tracing:
+  instruments: go:github.com/neo4j/neo4j-go-driver
+  license: Apache-2.0
+github.com/ravilushqa/otelgqlgen: { instruments: go:github.com/99designs/gqlgen }
+github.com/redis/go-redis/extra/redisotel: { instruments: go:github.com/redis/go-redis }
+github.com/riandyrn/otelchi: { instruments: go:github.com/go-chi/chi }
+github.com/signalfx/splunk-otel-go/instrumentation/database/sql/splunksql:
+  instruments: go:database/sql
+github.com/signalfx/splunk-otel-go/instrumentation/github.com/confluentinc/confluent-kafka-go/v2/kafka/splunkkafka:
+  instruments: go:github.com/confluentinc/confluent-kafka-go
+github.com/signalfx/splunk-otel-go/instrumentation/github.com/go-sql-driver/mysql/splunkmysql:
+  instruments: go:github.com/go-sql-driver/mysql
+github.com/signalfx/splunk-otel-go/instrumentation/github.com/jackc/pgx/splunkpgx:
+  instruments: go:github.com/jackc/pgx
+github.com/signalfx/splunk-otel-go/instrumentation/github.com/jinzhu/gorm/splunkgorm:
+  instruments: go:gorm.io/gorm
+github.com/signalfx/splunk-otel-go/instrumentation/github.com/jmoiron/sqlx/splunksqlx:
+  instruments: go:github.com/jmoiron/sqlx
+github.com/signalfx/splunk-otel-go/instrumentation/github.com/lib/pq/splunkpq:
+  instruments: go:github.com/lib/pq
+github.com/signalfx/splunk-otel-go/instrumentation/net/http/splunkhttp: { instruments: go:net/http }
+github.com/twmb/franz-go/plugin/kotel: { instruments: go:github.com/twmb/franz-go }
+github.com/udhos/opentelemetry-trace-sqs: { instruments: go:github.com/aws/aws-sdk-go-v2 }
+github.com/uptrace/opentelemetry-go-extra/otelgorm: { instruments: go:gorm.io/gorm }
+github.com/uptrace/opentelemetry-go-extra/otelgraphql:
+  instruments: go:github.com/graph-gophers/graphql-go
+github.com/uptrace/opentelemetry-go-extra/otellogrus: { instruments: go:github.com/sirupsen/logrus }
+github.com/uptrace/opentelemetry-go-extra/otelsql: { instruments: go:database/sql }
+github.com/uptrace/opentelemetry-go-extra/otelsqlx: { instruments: go:github.com/jmoiron/sqlx }
+github.com/uptrace/opentelemetry-go-extra/otelzap: { instruments: go:go.uber.org/zap }
+github.com/XSAM/otelsql: { instruments: go:database/sql }
+go.opentelemetry.io/contrib/instrumentation/github.com/aws/aws-lambda-go/otellambda:
+  instruments: go:github.com/aws/aws-lambda-go
+go.opentelemetry.io/contrib/instrumentation/github.com/aws/aws-sdk-go-v2/otelaws:
+  instruments: go:github.com/aws/aws-sdk-go-v2
+go.opentelemetry.io/contrib/instrumentation/github.com/emicklei/go-restful:
+  instruments: go:github.com/emicklei/go-restful
+go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin:
+  instruments: go:github.com/gin-gonic/gin
+go.opentelemetry.io/contrib/instrumentation/github.com/gorilla/mux:
+  instruments: go:github.com/gorilla/mux
+go.opentelemetry.io/contrib/instrumentation/go.mongodb.org/mongo-driver:
+  instruments: go:go.mongodb.org/mongo-driver
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc:
+  instruments: go:google.golang.org/grpc
+go.opentelemetry.io/contrib/instrumentation/host:
+go.opentelemetry.io/contrib/instrumentation/net/http: { instruments: go:net/http }
+go.opentelemetry.io/contrib/instrumentation/runtime: { instruments: go:runtime }
+google.golang.org/grpc/stats/opentelemetry:
+  instruments: go:google.golang.org/grpc
+  docs: https://grpc.io/docs/guides/opentelemetry-metrics/
+gorm.io/plugin/opentelemetry: { instruments: go:gorm.io/gorm }

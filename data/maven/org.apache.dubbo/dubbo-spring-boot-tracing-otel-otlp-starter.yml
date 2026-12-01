@@ -1,2 +1,0 @@
-instruments: maven:org.apache.dubbo:dubbo
-docs: https://cn.dubbo.apache.org/en/blog/2024/01/31/tracing-dubbo-with-opentelemetry/

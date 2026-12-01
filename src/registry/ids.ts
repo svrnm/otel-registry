@@ -57,14 +57,6 @@ const GITHUB_LANGUAGES: Record<string, string> = { 'C++': 'cpp', C: 'cpp', 'C#':
 export const languageCode = (name: string): string => GITHUB_LANGUAGES[name] ?? name.toLowerCase().replace(/[^a-z0-9+#]+/g, '-');
 export const pageOf = (id: Id): string | undefined => TYPES[typeOf(id)]?.page?.(nameOf(id));
 
-/** `file` is relative to the data dir: "<type>/<name>.yml". Maven's group:artifact is group/artifact on disk. */
-export function idFromPath(file: string): Id | undefined {
-  const m = /^([a-z]+)\/(.+)\.ya?ml$/.exec(file);
-  if (!m || !TYPES[m[1]]) return undefined;
-  const name = m[1] === 'maven' ? m[2].replace('/', ':') : m[2];
-  return parseId(`${m[1]}:${name}`) ? `${m[1]}:${name}` : undefined;
-}
-
 // Go module paths that are not their repository's address.
 const GO_HOSTS: [RegExp, string][] = [
   [/^go\.opentelemetry\.io\/contrib(\/|$)/, 'open-telemetry/opentelemetry-go-contrib'],
