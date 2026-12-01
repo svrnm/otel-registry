@@ -43,6 +43,7 @@ test('a row with no package says why there is nothing to name', () => {
 
 test('typeLabel and ownerOf', () => {
   assert.deepEqual([typeLabel('npm:x'), typeLabel('pypi:x'), typeLabel('github:a/b'), typeLabel('web:x')], ['npm', 'PyPI', 'GitHub', undefined]);
+  assert.deepEqual([typeLabel('cpan:x'), typeLabel('pub:x')], ['CPAN', 'pub.dev']);
   assert.equal(ownerOf('https://github.com/Traefik/traefik/tree/x'), 'Traefik');
   assert.equal(ownerOf(undefined), undefined);
 });
@@ -206,10 +207,10 @@ test('a language with an unofficial implementation is its own kind of entry', as
 
 test('a language that is only in the data can still be typed and picked as a filter', async () => {
   const { parseQuery, pieces } = await import('../src/scripts/search.ts');
-  assert.deepEqual(parseQuery('language:perl'), {});
-  const also = { language: ['perl', 'lua'] };
-  assert.deepEqual(parseQuery('language:perl,lu kind:languages', also), { language: 'perl,lua', kind: 'language' });
-  assert.deepEqual(pieces('language:perl', also).map((p) => p.filters), [true]);
+  assert.deepEqual(parseQuery('language:haskell'), {});
+  const also = { language: ['haskell', 'lua'] };
+  assert.deepEqual(parseQuery('language:haskell,lu kind:languages', also), { language: 'haskell,lua', kind: 'language' });
+  assert.deepEqual(pieces('language:haskell', also).map((p) => p.filters), [true]);
   // The documented languages that have no package registry of their own are always known.
   assert.deepEqual(parseQuery('language:c++,swift,android'), { language: 'cpp,swift,kotlin' });
 });

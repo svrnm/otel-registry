@@ -77,6 +77,8 @@ docs: https://code.claude.com/docs/en/monitoring-usage
 | `crates` | crates.io | `data/crates/axum-tracing-opentelemetry.yml` |
 | `hex` | Hex | `data/hex/opentelemetry_phoenix.yml` |
 | `packagist` | Packagist | `data/packagist/open-telemetry/opentelemetry-auto-laravel.yml` |
+| `cpan` | CPAN, by distribution name | `data/cpan/Plack-Middleware-OpenTelemetry.yml` |
+| `pub` | pub.dev | `data/pub/dartastic_opentelemetry.yml` |
 | `github` | GitHub, only for things in none of the registries above: an application, a plugin, a C++ or Swift library | `data/github/kubernetes/kubernetes.yml` |
 | `web` | Nowhere: a closed product | `data/web/claude-code.yml` |
 | `language` | A programming language. Only ever what a record instruments | none: see below |

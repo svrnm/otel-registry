@@ -25,6 +25,9 @@ export const TYPES: Record<string, TypeInfo> = {
   crates: { language: 'rust', page: (n) => `https://crates.io/crates/${n}` },
   hex: { language: 'erlang', page: (n) => `https://hex.pm/packages/${n}` },
   packagist: { language: 'php', page: (n) => `https://packagist.org/packages/${n}` },
+  // A CPAN distribution, as in Plack-Middleware-OpenTelemetry: not the module name with "::".
+  cpan: { language: 'perl', page: (n) => `https://metacpan.org/dist/${n}` },
+  pub: { language: 'dart', page: (n) => `https://pub.dev/packages/${n}` },
   // A module of the OpenTelemetry Java agent: not installable by itself, so not a Maven id.
   javaagent: { language: 'java' },
   github: { page: githubPage },

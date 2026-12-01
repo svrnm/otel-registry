@@ -45,6 +45,16 @@ test('every type but web has a page for its ids', () => {
   assert.equal(pageOf('web:claude-code'), undefined);
 });
 
+test('CPAN and pub.dev are types too: a distribution is Perl, a pub package is Dart', async () => {
+  const { idFromPath } = await import('../src/registry/ids.ts');
+  assert.deepEqual(parseId('cpan:Plack-Middleware-OpenTelemetry'), { type: 'cpan', name: 'Plack-Middleware-OpenTelemetry' });
+  assert.equal(idFromPath('cpan/Plack-Middleware-OpenTelemetry.yml'), 'cpan:Plack-Middleware-OpenTelemetry');
+  assert.equal(idFromPath('pub/dartastic_opentelemetry.yml'), 'pub:dartastic_opentelemetry');
+  assert.deepEqual([languageOf('cpan:Plack'), languageOf('pub:opentelemetry_wk')], ['perl', 'dart']);
+  assert.equal(pageOf('cpan:Plack'), 'https://metacpan.org/dist/Plack');
+  assert.equal(pageOf('pub:opentelemetry_wk'), 'https://pub.dev/packages/opentelemetry_wk');
+});
+
 test('a repository follows from the id for GitHub and for Go modules', () => {
   assert.equal(repoFromId('github:nginx/nginx-otel'), 'https://github.com/nginx/nginx-otel');
   assert.equal(repoFromId('github:open-telemetry/opentelemetry-android/instrumentation/anr'), 'https://github.com/open-telemetry/opentelemetry-android/tree/HEAD/instrumentation/anr');

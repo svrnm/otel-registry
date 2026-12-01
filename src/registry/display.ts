@@ -11,7 +11,7 @@ interface EntryLike {
 }
 
 const TYPE_LABELS: Record<string, string> = {
-  npm: 'npm', pypi: 'PyPI', gem: 'RubyGems', nuget: 'NuGet', maven: 'Maven', go: 'Go', crates: 'crates.io', hex: 'Hex', packagist: 'Packagist', github: 'GitHub', javaagent: 'Java agent', language: 'Language',
+  npm: 'npm', pypi: 'PyPI', gem: 'RubyGems', nuget: 'NuGet', maven: 'Maven', go: 'Go', crates: 'crates.io', hex: 'Hex', packagist: 'Packagist', cpan: 'CPAN', pub: 'pub.dev', github: 'GitHub', javaagent: 'Java agent', language: 'Language',
 };
 
 const LANGUAGE_NAMES: Record<string, string> = { cpp: 'C++', dotnet: '.NET', erlang: 'Erlang and Elixir', js: 'JavaScript', matlab: 'MATLAB', ocaml: 'OCaml', php: 'PHP' };

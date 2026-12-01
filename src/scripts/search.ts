@@ -43,6 +43,8 @@ const QUALIFIERS: Record<'language' | 'tier' | 'kind', { names: string[]; values
       php: ['php'],
       erlang: ['erlang', 'elixir'],
       rust: ['rust'],
+      perl: ['perl'],
+      dart: ['dart', 'flutter'],
       // Documented languages without a package registry of their own; their entries are GitHub paths.
       cpp: ['cpp', 'c++', 'c'],
       swift: ['swift'],

@@ -61,6 +61,13 @@ const PARSERS: Record<string, (j: any) => PackageInfo> = {
     const p = first<any>(Object.values(j.packages ?? {})[0] as any[]) ?? {};
     return { exists: true, repo: toGithub(p.source?.url), license: first<string>(p.license), deprecated: !!p.abandoned, about: said(p.description, p.keywords) };
   },
+  // "backpan": every release has been deleted from CPAN, and only the archive still has it.
+  cpan: (j) => ({ exists: true, repo: toGithub(j.resources?.repository?.web ?? j.resources?.repository?.url), license: CPAN_LICENSES[first<string>(j.license) ?? ''], deprecated: j.status === 'backpan', about: said(j.abstract) }),
+  pub: (j) => {
+    const p = j.latest?.pubspec ?? {};
+    // pub.dev does not say the licence in this answer; GitHub is asked, as for any repository.
+    return { exists: true, repo: toGithub(p.repository) ?? toGithub(p.homepage), deprecated: !!j.isDiscontinued, about: said(p.description, p.topics) };
+  },
   nuget: (j) => {
     // The newest version that is listed speaks for the package: an unlisted preview on top of
     // it says nothing. With no listed version left on the newest page, the package is withdrawn.
@@ -70,6 +77,9 @@ const PARSERS: Record<string, (j: any) => PackageInfo> = {
     return { exists: true, repo: toGithub(any.projectUrl), license: any.licenseExpression || undefined, deprecated: !e || !!e.deprecation, about: said(any.description, any.tags) };
   },
 };
+
+// CPAN names licences its own way. One that is not listed here is left to what GitHub detects.
+const CPAN_LICENSES: Record<string, string> = { perl_5: 'Artistic-1.0-Perl OR GPL-1.0-or-later', mit: 'MIT' };
 
 export function parsePackage(type: string, json: unknown): PackageInfo {
   return clean(PARSERS[type](json));
@@ -91,6 +101,8 @@ const ENDPOINTS: Record<string, (name: string) => string> = {
   crates: (n) => `https://crates.io/api/v1/crates/${n}`,
   packagist: (n) => `https://repo.packagist.org/p2/${n}.json`,
   nuget: (n) => `https://api.nuget.org/v3/registration5-gz-semver2/${n.toLowerCase()}/index.json`,
+  cpan: (n) => `https://fastapi.metacpan.org/v1/release/${n}`,
+  pub: (n) => `https://pub.dev/api/packages/${n}`,
   // Maven Central has no metadata API: the artifact's metadata file proves it exists and names
   // the newest release, whose POM is then read (see ask).
   maven: (n) => { const [group, artifact] = n.split(':'); return `https://repo1.maven.org/maven2/${group.replace(/\./g, '/')}/${artifact}/maven-metadata.xml`; },

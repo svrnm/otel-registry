@@ -1,3 +1,0 @@
-instruments: language:perl
-# GitHub cannot classify the licence. META.json says "perl_5": the same terms as Perl itself.
-license: Artistic-1.0-Perl OR GPL-1.0-or-later

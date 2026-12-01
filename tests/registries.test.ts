@@ -46,6 +46,25 @@ test('gem, hex, crates and packagist', () => {
   assert.equal(parsePackage('packagist', { packages: { 'a/b': [{ abandoned: true }] } }).deprecated, true);
 });
 
+test('cpan: repository, the licence in SPDX terms, and a distribution deleted from CPAN counts as deprecated', () => {
+  assert.equal(endpoint('cpan:Plack-Middleware-OpenTelemetry'), 'https://fastapi.metacpan.org/v1/release/Plack-Middleware-OpenTelemetry');
+  assert.deepEqual(parsePackage('cpan', fx('cpan')), {
+    exists: true, repo: 'https://github.com/jjatria/perl-opentelemetry', license: 'Artistic-1.0-Perl OR GPL-1.0-or-later', about: 'A Perl implementation of the OpenTelemetry standard',
+  });
+  // Only a "web" link missing: the git address will do. A licence CPAN names in a way with no SPDX id is left to GitHub.
+  assert.deepEqual(parsePackage('cpan', { status: 'latest', license: ['open_source'], resources: { repository: { url: 'git://github.com/abh/Plack-Middleware-OpenTelemetry.git' } } }), { exists: true, repo: 'https://github.com/abh/Plack-Middleware-OpenTelemetry' });
+  assert.equal(parsePackage('cpan', { status: 'latest', license: ['mit'] }).license, 'MIT');
+  assert.equal(parsePackage('cpan', { status: 'backpan' }).deprecated, true);
+});
+
+test('pub: the repository, or the homepage where that is one, and a discontinued package counts as deprecated', () => {
+  assert.equal(endpoint('pub:dartastic_opentelemetry'), 'https://pub.dev/api/packages/dartastic_opentelemetry');
+  assert.deepEqual(parsePackage('pub', fx('pub')), { exists: true, repo: 'https://github.com/Workiva/opentelemetry-dart', about: 'A framework for collecting OpenTelemetry traces from applications.' });
+  const pubspec = { repository: 'https://github.com/MindfulSoftwareLLC/dartastic_opentelemetry.git', homepage: 'https://dartastic.io', topics: ['tracing'] };
+  assert.deepEqual(parsePackage('pub', { latest: { pubspec } }), { exists: true, repo: 'https://github.com/MindfulSoftwareLLC/dartastic_opentelemetry', about: 'tracing' });
+  assert.equal(parsePackage('pub', { isDiscontinued: true, latest: { pubspec: {} } }).deprecated, true);
+});
+
 test('nuget: a project page that is not a repository gives no repo; deprecation and unlisting count as deprecated', () => {
   assert.deepEqual(parsePackage('nuget', fx('nuget')), { exists: true });
   const entry = (e: object) => ({ items: [{ items: [{ catalogEntry: e }] }] });
