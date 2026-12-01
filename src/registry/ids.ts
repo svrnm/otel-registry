@@ -25,22 +25,36 @@ export const TYPES: Record<string, TypeInfo> = {
   crates: { language: 'rust', page: (n) => `https://crates.io/crates/${n}` },
   hex: { language: 'erlang', page: (n) => `https://hex.pm/packages/${n}` },
   packagist: { language: 'php', page: (n) => `https://packagist.org/packages/${n}` },
+  // A CPAN distribution, as in Plack-Middleware-OpenTelemetry: not the module name with "::".
+  cpan: { language: 'perl', page: (n) => `https://metacpan.org/dist/${n}` },
+  pub: { language: 'dart', page: (n) => `https://pub.dev/packages/${n}` },
   // A module of the OpenTelemetry Java agent: not installable by itself, so not a Maven id.
   javaagent: { language: 'java' },
   github: { page: githubPage },
   web: {},
+  // A programming language: what an implementation of OpenTelemetry that is not part of the
+  // project is for. Only ever what a record instruments, never a record.
+  language: {},
 };
 
 export function parseId(s: string): { type: string; name: string } | undefined {
   const i = s.indexOf(':');
   if (i < 1 || i === s.length - 1) return undefined;
   const type = s.slice(0, i);
-  return TYPES[type] ? { type, name: s.slice(i + 1) } : undefined;
+  const name = s.slice(i + 1);
+  // A Maven artifact is only found under its group.
+  if (type === 'maven' && !/^[^:]+:[^:]+$/.test(name)) return undefined;
+  return TYPES[type] ? { type, name } : undefined;
 }
 
 export const typeOf = (id: Id): string => id.slice(0, id.indexOf(':'));
 export const nameOf = (id: Id): string => id.slice(id.indexOf(':') + 1);
-export const languageOf = (id: Id): string | undefined => TYPES[typeOf(id)]?.language;
+export const languageOf = (id: Id): string | undefined => (typeOf(id) === 'language' ? nameOf(id) : TYPES[typeOf(id)]?.language);
+
+// GitHub's names for languages that the registry already has a code for.
+const GITHUB_LANGUAGES: Record<string, string> = { 'C++': 'cpp', C: 'cpp', 'C#': 'dotnet', 'F#': 'dotnet', JavaScript: 'js', TypeScript: 'js', Elixir: 'erlang' };
+/** The registry's code for what GitHub calls a repository's main language. */
+export const languageCode = (name: string): string => GITHUB_LANGUAGES[name] ?? name.toLowerCase().replace(/[^a-z0-9+#]+/g, '-');
 export const pageOf = (id: Id): string | undefined => TYPES[typeOf(id)]?.page?.(nameOf(id));
 
 /** `file` is relative to the data dir: "<type>/<name>.yml". Maven's group:artifact is group/artifact on disk. */
@@ -48,12 +62,7 @@ export function idFromPath(file: string): Id | undefined {
   const m = /^([a-z]+)\/(.+)\.ya?ml$/.exec(file);
   if (!m || !TYPES[m[1]]) return undefined;
   const name = m[1] === 'maven' ? m[2].replace('/', ':') : m[2];
-  return `${m[1]}:${name}`;
-}
-
-export function pathFromId(id: Id): string {
-  const type = typeOf(id);
-  return `${type}/${type === 'maven' ? nameOf(id).replace(':', '/') : nameOf(id)}.yml`;
+  return parseId(`${m[1]}:${name}`) ? `${m[1]}:${name}` : undefined;
 }
 
 // Go module paths that are not their repository's address.

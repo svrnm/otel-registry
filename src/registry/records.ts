@@ -57,6 +57,7 @@ export function parseRecord(file: string, text: string): FileRecord {
 
   const r = parsed.data!;
   const problems: string[] = [];
+  if (typeOf(id!) === 'language') problems.push('a language is what an implementation instruments: name the file after the implementation and write "instruments: ' + id + '"');
   if (r.instruments === id) problems.push('instruments: leave it out when the package instruments itself');
   if (typeOf(id!) === 'web') {
     if (!r.name) problems.push('name: required for a closed product');
@@ -83,6 +84,9 @@ export function loadRecords(dataDir: string): FileRecord[] {
       errors.push((e as Error).message);
     }
   }
+  // x.yml beside x.yaml, or a Maven id spelt with a colon and with a folder: one id, two files.
+  const byId = Map.groupBy(records, (r) => r.id);
+  for (const [id, same] of byId) if (same.length > 1) errors.push(`${id} is written twice: ${same.map((r) => r.file).sort().join(' and ')}`);
   if (errors.length) throw new Error(`${errors.length} invalid file(s):\n${errors.sort().join('\n')}`);
   return records.sort((a, b) => a.id.localeCompare(b.id));
 }

@@ -31,7 +31,7 @@ instruments:
 instruments: npm:@nestjs/core
 ```
 
-Everything that instruments the same package ends up on one card.
+Everything that instruments the same package ends up in one entry.
 
 **Leave `instruments` out when the registry already says it.** Python
 instrumentation packages declare what they instrument on PyPI, so their file is
@@ -77,8 +77,25 @@ docs: https://code.claude.com/docs/en/monitoring-usage
 | `crates` | crates.io | `data/crates/axum-tracing-opentelemetry.yml` |
 | `hex` | Hex | `data/hex/opentelemetry_phoenix.yml` |
 | `packagist` | Packagist | `data/packagist/open-telemetry/opentelemetry-auto-laravel.yml` |
-| `github` | GitHub, for things in no registry | `data/github/kubernetes/kubernetes.yml` |
+| `cpan` | CPAN, by distribution name | `data/cpan/Plack-Middleware-OpenTelemetry.yml` |
+| `pub` | pub.dev | `data/pub/dartastic_opentelemetry.yml` |
+| `github` | GitHub, only for things in none of the registries above: an application, a plugin, a C++ or Swift library | `data/github/kubernetes/kubernetes.yml` |
 | `web` | Nowhere: a closed product | `data/web/claude-code.yml` |
+| `language` | A programming language. Only ever what a record instruments | none: see below |
+
+### Languages without an official implementation
+
+An implementation of OpenTelemetry for a language the project does not cover,
+such as Perl or OCaml, is a record like any other. What it instruments is the
+language:
+
+```yaml
+# data/github/jjatria/perl-opentelemetry.yml
+instruments: language:perl
+```
+
+Official implementations are not listed; they are in the
+[documentation](https://opentelemetry.io/docs/languages/).
 
 ### Fields
 
@@ -91,7 +108,8 @@ docs: https://code.claude.com/docs/en/monitoring-usage
 
 Nothing else is written. When the site is built, the package registry says
 where the code lives, its licence and whether it has been withdrawn; GitHub
-says whether the repository is archived; the CNCF landscape gives the CNCF
+says whether the repository is archived, and what language it is written in
+where the id is in no package registry; the CNCF landscape gives the CNCF
 status. There are no titles or descriptions.
 
 ### Tiers are inferred
@@ -135,19 +153,21 @@ Checks are about correctness, not activity. A record fails when:
 Existence is checked by asking each registry for the package metadata, never by
 installing anything.
 
-- **Pull requests:** a newly failing option in a changed file blocks the merge.
-  Options the tracking issue already lists do not.
-- **Weekly scan:** a failing record is *marked*. It is hidden from the site and
-  listed in the issue "Marked entries" with the reason and the date.
-- **Follow up:** fix the entry, or the cause, and the mark clears on the next
-  scan.
+- **Pull requests:** a new finding in a changed file blocks the merge.
+  Findings the tracking issue already lists do not.
+- **Every build of the site** leaves out a record that fails a check at that
+  moment.
+- **Weekly scan:** a failing record is *marked*: listed in the issue "Marked
+  records" with the reason and the date it first failed.
+- **Follow up:** fix the record, or the cause. The mark clears on the next scan
+  that can answer the check it failed.
 - **Removal:** one standing pull request deletes the files that have been
   marked for 30 days. A maintainer rescans (run the *Scan* workflow by hand)
   and merges it.
 - A network or API error never marks anything.
 
-A check applies to one record. A card stays visible as long as one record on it
-is left.
+A check applies to one record. An entry stays visible as long as one record in
+it is left.
 
 ## Run it locally
 
@@ -160,8 +180,14 @@ GITHUB_TOKEN=$(gh auth token) npm run build   # builds data, then the site into 
 npx astro preview
 ```
 
-Without `GITHUB_TOKEN` the build still works, but nothing is inferred and
-nothing is checked.
+Without `GITHUB_TOKEN` the build still works. The package registries and the
+links are asked and checked as usual; what only GitHub knows is missing:
+whether a repository is archived or gone, licences GitHub detects, and the
+language of entries that are in no package registry. The scan does nothing
+without a token.
+
+If a package registry does not answer after three tries, the build stops
+instead of publishing a guess. Run it again.
 
 ## How it is put together
 
@@ -171,10 +197,10 @@ nothing is checked.
   and GitHub, runs the checks and writes `public/registry.json` and
   `report.json`.
 - `src/pages/`, `src/components/`: one Astro page that renders
-  `registry.json`. It is a visual copy of today's registry and is meant to be
-  replaceable.
+  `registry.json` as a search box, filters and one table, in plain CSS. It is
+  meant to be replaceable.
 - `.github/workflows/`: the pull-request check and the weekly scan.
-The entries were converted from the registry data in
+The records were converted from the registry data in
 [open-telemetry/opentelemetry.io](https://github.com/open-telemetry/opentelemetry.io/tree/main/data/registry).
 
 ## Licence
@@ -184,7 +210,16 @@ Apache-2.0 for the code and CC-BY-4.0 for the data, as in opentelemetry.io.
 
 ## Deploying
 
-The site is static and builds on Netlify with `npm run build`.
+Not set up yet. Today a snapshot is built by hand and pushed to the `gh-pages`
+branch, which GitHub Pages serves at <https://svrnm.github.io/otel-registry/>:
+
+```sh
+BASE_PATH=/otel-registry/ npx astro build --outDir <folder>   # after `npm run data`
+```
+
+Nothing rebuilds it, so facts read at build time go stale until someone does.
+
+The site is static and is meant to build on Netlify with `npm run build`:
 
 - Set `GITHUB_TOKEN` (read-only access to public repositories) in the Netlify
   site's environment variables.

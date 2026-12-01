@@ -1,0 +1,9 @@
+{
+  "distribution": "OpenTelemetry",
+  "status": "latest",
+  "license": ["perl_5"],
+  "abstract": "A Perl implementation of the OpenTelemetry standard",
+  "resources": {
+    "repository": { "type": "git", "url": "git://github.com/jjatria/perl-opentelemetry.git", "web": "https://github.com/jjatria/perl-opentelemetry" }
+  }
+}

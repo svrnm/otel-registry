@@ -52,7 +52,7 @@ test('parseIssue of a body without marks is empty', () => {
 });
 
 test('renderIssue with no marks says so', () => {
-  assert.match(renderIssue({}, '2026-11-27'), /No entries are marked/);
+  assert.match(renderIssue({}, '2026-11-27'), /No records are marked/);
 });
 
 test('a mark whose option could not be checked this run keeps its date', () => {
@@ -60,7 +60,7 @@ test('a mark whose option could not be checked this run keeps its date', () => {
     'npm/x.yml': { since: '2026-11-01', check: 'links', reason: 'repo link does not resolve' },
     'npm/y.yml': { since: '2026-11-02', check: 'links', reason: 'gone' },
   };
-  const next = updateMarks(prev, [], '2026-11-27', ['npm/x.yml', 'npm/never-marked.yml']);
+  const next = updateMarks(prev, [], '2026-11-27', { 'npm/x.yml': [prev['npm/x.yml'].check], 'npm/never-marked.yml': ['links'] });
   assert.deepEqual(next, { 'npm/x.yml': prev['npm/x.yml'] });
 });
 
@@ -82,9 +82,9 @@ test('parseIssue ignores anything that is not a well-formed mark', () => {
 
 test('pickIssue takes only the tracking issue written by the Actions bot', async () => {
   const { pickIssue } = await import('../src/registry/lifecycle.ts');
-  const mine = { number: 3, title: 'Marked entries', body: '', author: { login: 'app/github-actions', is_bot: true } };
-  const spoof = { number: 9, title: 'Marked entries', body: '', author: { login: 'mallory', is_bot: false } };
-  const other = { number: 4, title: 'Marked entries are wrong', body: '', author: { login: 'app/github-actions', is_bot: true } };
+  const mine = { number: 3, title: 'Marked records', body: '', author: { login: 'app/github-actions', is_bot: true } };
+  const spoof = { number: 9, title: 'Marked records', body: '', author: { login: 'mallory', is_bot: false } };
+  const other = { number: 4, title: 'Marked records are wrong', body: '', author: { login: 'app/github-actions', is_bot: true } };
   assert.equal(pickIssue([spoof, other, mine])?.number, 3);
   assert.equal(pickIssue([spoof, other]), undefined);
 });
@@ -103,4 +103,18 @@ test('removal threshold comes from the environment and defaults to 30', async ()
   assert.equal(thresholdDays('7'), 7);
   assert.equal(thresholdDays('-1'), 30);
   assert.equal(thresholdDays('soon'), 30);
+});
+
+test('a mark clears once its own check has an answer, whatever else could not be checked', () => {
+  // A closed product has no registry and often no repository: those checks never have an answer.
+  const prev: Marks = { 'web/claude-code.yml': { since: '2026-11-02', check: 'links', reason: 'docs link does not resolve' } };
+  assert.deepEqual(updateMarks(prev, [], '2026-11-09', { 'web/claude-code.yml': ['abandoned', 'repo', 'licence'] }), {});
+  // While the link itself cannot be reached, the mark stays as it was.
+  assert.deepEqual(updateMarks(prev, [], '2026-11-09', { 'web/claude-code.yml': ['links'] }), prev);
+});
+
+test('parseIssue reads the marks from the end of the body, where they are written', () => {
+  const marks: Marks = { 'npm/x.yml': { since: '2026-11-01', check: 'links', reason: 'gone' } };
+  const body = `| \`npm/<!-- marks.yml\` | links | x |\n\n${renderIssue(marks, '2026-11-27').split('\n').slice(-3).join('\n')}`;
+  assert.deepEqual(parseIssue(body), marks);
 });

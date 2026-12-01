@@ -1,0 +1,5 @@
+instruments: maven:org.jdbi:jdbi3-core
+docs: https://jdbi.org/#_opentelemetry_tracing
+tier: first-party
+# Its POM inherits where the source is from a parent, which the build does not follow.
+repo: https://github.com/jdbi/jdbi

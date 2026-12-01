@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { idFromPath, languageOf, nameOf, pageOf, parseId, pathFromId, repoFromId, typeOf } from '../src/registry/ids.ts';
+import { idFromPath, languageOf, nameOf, pageOf, parseId, repoFromId, typeOf } from '../src/registry/ids.ts';
 
 test('an id is a type and a name; unknown types and malformed ids are rejected', () => {
   assert.deepEqual(parseId('npm:@nestjs/core'), { type: 'npm', name: '@nestjs/core' });
@@ -21,12 +21,6 @@ test('the path of a file is its id', () => {
   assert.equal(idFromPath('web/claude-code.yml'), 'web:claude-code');
   assert.equal(idFromPath('bower/jquery.yml'), undefined);
   assert.equal(idFromPath('npm.yml'), undefined);
-});
-
-test('pathFromId is the inverse of idFromPath', () => {
-  for (const id of ['npm:@fastify/otel', 'go:github.com/XSAM/otelsql', 'maven:co.elastic.clients:elasticsearch-java', 'nuget:MassTransit', 'github:nginx/nginx-otel'] as const) {
-    assert.equal(idFromPath(pathFromId(id)), id);
-  }
 });
 
 test('the language follows from the type; GitHub and the web have none', () => {
@@ -51,6 +45,16 @@ test('every type but web has a page for its ids', () => {
   assert.equal(pageOf('web:claude-code'), undefined);
 });
 
+test('CPAN and pub.dev are types too: a distribution is Perl, a pub package is Dart', async () => {
+  const { idFromPath } = await import('../src/registry/ids.ts');
+  assert.deepEqual(parseId('cpan:Plack-Middleware-OpenTelemetry'), { type: 'cpan', name: 'Plack-Middleware-OpenTelemetry' });
+  assert.equal(idFromPath('cpan/Plack-Middleware-OpenTelemetry.yml'), 'cpan:Plack-Middleware-OpenTelemetry');
+  assert.equal(idFromPath('pub/dartastic_opentelemetry.yml'), 'pub:dartastic_opentelemetry');
+  assert.deepEqual([languageOf('cpan:Plack'), languageOf('pub:opentelemetry_wk')], ['perl', 'dart']);
+  assert.equal(pageOf('cpan:Plack'), 'https://metacpan.org/dist/Plack');
+  assert.equal(pageOf('pub:opentelemetry_wk'), 'https://pub.dev/packages/opentelemetry_wk');
+});
+
 test('a repository follows from the id for GitHub and for Go modules', () => {
   assert.equal(repoFromId('github:nginx/nginx-otel'), 'https://github.com/nginx/nginx-otel');
   assert.equal(repoFromId('github:open-telemetry/opentelemetry-android/instrumentation/anr'), 'https://github.com/open-telemetry/opentelemetry-android/tree/HEAD/instrumentation/anr');
@@ -61,4 +65,21 @@ test('a repository follows from the id for GitHub and for Go modules', () => {
   assert.equal(repoFromId('go:google.golang.org/grpc'), 'https://github.com/grpc/grpc-go');
   assert.equal(repoFromId('go:example.org/unknown/module'), undefined);
   assert.equal(repoFromId('npm:express'), undefined);
+});
+
+test('a language is an id too, for what implements OpenTelemetry in it', async () => {
+  const { languageCode } = await import('../src/registry/ids.ts');
+  assert.deepEqual(parseId('language:perl'), { type: 'language', name: 'perl' });
+  assert.equal(languageOf('language:perl'), 'perl');
+  assert.equal(pageOf('language:perl'), undefined);
+  assert.equal(repoFromId('language:perl'), undefined);
+  // What GitHub calls a repository's main language, as the registry's own code for it.
+  assert.deepEqual(['C++', 'C', 'C#', 'TypeScript', 'Elixir', 'Kotlin', 'MATLAB', 'Jupyter Notebook'].map(languageCode), ['cpp', 'cpp', 'dotnet', 'js', 'erlang', 'kotlin', 'matlab', 'jupyter-notebook']);
+});
+
+test('a Maven id needs a group and an artifact', () => {
+  assert.equal(parseId('maven:foo'), undefined);
+  assert.equal(parseId('maven:io.grpc:'), undefined);
+  assert.equal(idFromPath('maven/foo.yml'), undefined);
+  assert.equal(idFromPath('maven/io.grpc/grpc-core.yml'), 'maven:io.grpc:grpc-core');
 });

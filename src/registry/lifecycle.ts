@@ -11,8 +11,8 @@ import type { Check, Finding } from './checks.ts';
 export type Marks = Record<string, { since: string; check: Check; reason: string }>; // key: the record's file
 
 export const REMOVE_AFTER_DAYS = 30;
-const ISSUE_TITLE = 'Marked entries';
-const PR_TITLE = `Remove entries marked for ${REMOVE_AFTER_DAYS} days`;
+const ISSUE_TITLE = 'Marked records';
+const PR_TITLE = `Remove records marked for ${REMOVE_AFTER_DAYS} days`;
 const BRANCH = 'removals';
 const OPEN = '<!-- marks';
 const CLOSE = '-->';
@@ -22,17 +22,18 @@ const addDays = (date: string, days: number) => new Date(Date.parse(`${date}T00:
 
 /**
  * A finding already marked keeps its date; a new one is marked today; a mark with no finding is dropped.
- * `unknown` lists files that could not be checked this run: their marks are carried over untouched,
- * so a throttled or timed-out request does not clear a mark or restart its clock.
+ * `unknown` lists, per file, the checks that got no answer this run. A mark whose own check is
+ * among them is carried over untouched, so a throttled or timed-out request does not clear it or
+ * restart its clock. A mark whose check did get an answer and found nothing is dropped.
  */
-export function updateMarks(prev: Marks, findings: Finding[], today: string, unknown: string[] = []): Marks {
+export function updateMarks(prev: Marks, findings: Finding[], today: string, unknown: Record<string, Check[]> = {}): Marks {
   const next: Marks = {};
   for (const f of findings) {
     const key = f.file;
     next[key] = { since: prev[key]?.since ?? today, check: f.check, reason: f.reason };
   }
-  for (const key of unknown) {
-    if (prev[key] && !next[key]) next[key] = prev[key];
+  for (const [key, checks] of Object.entries(unknown)) {
+    if (prev[key] && !next[key] && checks.includes(prev[key].check)) next[key] = prev[key];
   }
   return next;
 }
@@ -57,7 +58,8 @@ export function dueForRemoval(marks: Marks, today: string, days = REMOVE_AFTER_D
 }
 
 export function parseIssue(body: string): Marks {
-  const start = body.indexOf(OPEN);
+  // The last one: the marks are written at the end, after a table that repeats file names.
+  const start = body.lastIndexOf(OPEN);
   if (start < 0) return {};
   const end = body.indexOf(CLOSE, start);
   let raw: unknown;
@@ -84,7 +86,7 @@ export function renderIssue(marks: Marks, today: string): string {
   });
   const table = keys.length
     ? ['| File | Check | Reason | Marked since | Removed from |', '|---|---|---|---|---|', ...rows].join('\n')
-    : 'No entries are marked.';
+    : 'No records are marked.';
   return [
     `Records that failed a correctness check. They are hidden from the site. Fix the cause and the mark clears on the next scan; otherwise the record is proposed for removal ${REMOVE_AFTER_DAYS} days after it was first marked.`,
     '',
@@ -98,7 +100,7 @@ export function renderIssue(marks: Marks, today: string): string {
 }
 
 function main() {
-  const report = JSON.parse(readFileSync(process.env.REPORT ?? 'report.json', 'utf8')) as { tokenUsed: boolean; findings: Finding[]; unknown?: string[] };
+  const report = JSON.parse(readFileSync(process.env.REPORT ?? 'report.json', 'utf8')) as { tokenUsed: boolean; findings: Finding[]; unknown?: Record<string, Check[]> };
   if (!report.tokenUsed) {
     console.log('The build ran without a token, so nothing was checked. Leaving marks and removals untouched.');
     return;
@@ -111,7 +113,7 @@ function main() {
   // 1. Tracking issue.
   const issues = JSON.parse(gh('issue', 'list', '--state', 'open', '--search', `"${ISSUE_TITLE}" in:title author:app/github-actions`, '--json', 'number,title,body,author')) as { number: number; title: string; body: string; author?: { is_bot?: boolean } }[];
   const issue = pickIssue(issues);
-  const marks = updateMarks(issue ? parseIssue(issue.body) : {}, report.findings, today, report.unknown ?? []);
+  const marks = updateMarks(issue ? parseIssue(issue.body) : {}, report.findings, today, report.unknown ?? {});
   writeFileSync('.marks-issue.md', renderIssue(marks, today));
   if (issue) gh('issue', 'edit', String(issue.number), '--body-file', '.marks-issue.md');
   else gh('issue', 'create', '--title', ISSUE_TITLE, '--body-file', '.marks-issue.md');
