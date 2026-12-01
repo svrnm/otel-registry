@@ -1,5 +1,0 @@
-name: gRPC
-options:
-  - tier: first-party
-    repo: https://github.com/grpc/grpc
-    docs: https://grpc.io/docs/guides/opentelemetry-metrics/

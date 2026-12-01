@@ -1,0 +1,2 @@
+# Where the Ecosystem Explorer does not say what an item instruments.
+nuget:OpenTelemetry.Instrumentation.Http: nuget:System.Net.Http

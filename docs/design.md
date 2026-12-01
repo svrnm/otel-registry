@@ -25,20 +25,19 @@ review it. If it works, it moves to `registry.opentelemetry.io`.
 
 ## Goals
 
-1. A standalone repo and static site that is a visual copy of today's registry
-   page (search box, filters, cards).
+1. A standalone repo and a static site with what today's registry page offers:
+   a search box, filters and a list.
 2. Scope is instrumentation only: one entry per instrumented application or
    library.
-3. Each entry lists the ways to get telemetry from that target, ordered by
-   tier: native, then first-party, then OTel-owned, then third-party. The best
-   one is shown first and the others are listed beneath it.
-4. A contributor supplies a name, a tier and a link, plus a one-line note
-   when the link points into a shared repo. Everything else is inferred when
-   the site is built.
-5. OTel-owned options come from the Ecosystem Explorer's data at build time
-   wherever the Explorer has them.
-6. Entries are checked for correctness on every pull request and on a
-   schedule. Entries that are wrong, abandoned or dead are marked and hidden,
+3. Each entry lists the ways to instrument it, ordered by tier: native, then
+   first-party, then OTel-owned, then third-party.
+4. A contributor adds one small file named after a package, saying which
+   package it instruments. Everything else is read or inferred when the site
+   is built.
+5. OTel-owned instrumentation comes from the Ecosystem Explorer's data at build
+   time wherever the Explorer has it.
+6. Records are checked for correctness on every pull request and on a
+   schedule. Records that are wrong, abandoned or dead are marked and hidden,
    and dropped after 30 days if nobody follows up.
 7. All current registry entries in scope are converted.
 
@@ -56,9 +55,8 @@ review it. If it works, it moves to `registry.opentelemetry.io`.
   work.
 - Creating a repo in the `open-telemetry` org, governance, and the
   `registry.opentelemetry.io` domain.
-- Entries for unofficial language implementations (Perl, Haskell and others).
-  Whether and where these are listed is an open question; they are left out of
-  the prototype.
+- Official language implementations (API and SDK packages). Unofficial ones are
+  listed: see "Languages" under the data model.
 
 ## Anti-goals
 
@@ -75,8 +73,8 @@ review it. If it works, it moves to `registry.opentelemetry.io`.
 - Node, npm and TypeScript. Astro with static output for the page. Netlify for
   hosting. GitHub Actions for checks and schedules.
 - Inference uses GitHub's GraphQL API, which needs a read-only token. Without
-  a token the build must still succeed: inferred fields are empty and no entry
-  is marked. This keeps local builds and fork previews working.
+  a token the build must still succeed: registries and links are still asked,
+  what only GitHub knows is missing, and the scan marks nothing.
 - The Explorer's repo layout is not a published contract. Each ecosystem is
   read through its own small adapter, and a layout change must fail the build
   loudly instead of silently producing fewer entries.
@@ -98,89 +96,126 @@ same JSON later, and the page can be deleted.
 
 ## Data model
 
-One file per target. The path is the identity; kind and language are read from
-it and not stored.
+Revised twice after the first prototype. Entries were first identified by file
+name, which let one library appear under several names. They were then
+identified by a hand-picked link to what they instrument, which nothing could
+verify. The model below replaces both.
 
-```
-libraries/<language>/<target>.yml
-applications/<target>.yml
-```
+**Everything is identified the way its own ecosystem identifies it:**
+`<type>:<name>`, for example `npm:@nestjs/core`, `gem:rails`,
+`maven:redis.clients:jedis`. Things in no package ecosystem use where they do
+live: `github:<owner>/<repo>`, or `web:<slug>` for a closed product.
 
-```yaml
-# libraries/dotnet/aspnetcore.yml
-name: ASP.NET Core
-options:
-  - tier: native
-    repo: https://github.com/dotnet/aspnetcore
-    docs: https://learn.microsoft.com/aspnet/core/log-mon/metrics/metrics
-    note: Emits traces and metrics natively since .NET 8.
-```
+**One record per instrumentation, and the path is the id:**
+`data/<type>/<name>.yml`. A package cannot be listed twice.
+
+**A record says what it instruments**, as another id:
 
 ```yaml
-# applications/traefik-proxy.yml
-name: Traefik Proxy
-options:
-  - tier: native
-    repo: https://github.com/traefik/traefik
-    docs: https://doc.traefik.io/traefik/observability/tracing/opentelemetry/
+# data/npm/nestjs-otel.yml
+instruments: npm:@nestjs/core
 ```
 
-### Hand-written fields
+- It is left out where the registry declares it (PyPI does); the file is then
+  empty or a comment.
+- A record with no `instruments`, and none declared, is native support: the
+  package emits telemetry itself.
+- **An entry is everything with the same `instruments` id.** Nobody has to find
+  or edit another contributor's file.
 
-| Field | Level | Required | Meaning |
-|---|---|---|---|
-| `name` | target | yes | Display name of the instrumented app or library |
-| `tier` | option | yes | `native`, `first-party`, `otel` or `third-party` |
-| `repo` | option | one of `repo` or `docs` | Source repository of this option |
-| `docs` | option | one of `repo` or `docs` | Page explaining how to enable telemetry |
-| `package` | option | no | `<ecosystem>:<name>`, for example `npm:@fastify/otel` |
-| `license` | option | no | SPDX identifier, or `proprietary`. Only needed when it cannot be detected |
-| `note` | option | no | One line shown with the option. Expected when `repo` points into a subdirectory of a shared repo, where the repo's own description says nothing about this option |
+### Fields
 
-File names are lower-case and hyphenated. Unknown fields fail validation.
-Every link belongs to an option, so every check applies to one option.
+| Field | When |
+|---|---|
+| `instruments` | What this instruments. Absent for native support and where the registry declares it |
+| `docs` | Optional; expected for native support and applications |
+| `name` | Only for `web` records |
+| `tier`, `license`, `repo` | Overrides, when what is inferred is wrong |
 
-### Tiers
+Unknown fields fail validation. There are no titles or descriptions.
 
-- **native**: the app or library itself emits OpenTelemetry telemetry.
-- **first-party**: a plugin or instrumentation library maintained by the
-  project that owns the instrumented app or library.
-- **otel**: the option lives in the `open-telemetry` GitHub org.
+### Tiers, inferred
+
+- **native**: the record instruments itself.
+- **first-party**: the instrumentation and what it instruments share a GitHub
+  owner.
+- **otel**: the repository is in an OpenTelemetry org, or the package is in a
+  namespace only the project can publish under (`@opentelemetry/` on npm,
+  `OpenTelemetry.` on NuGet, `open-telemetry/` on Packagist).
 - **third-party**: everything else.
 
-Options are ordered by tier. Within a tier they are ordered alphabetically by
-package name, falling back to repo URL. Where several options in one tier are
-near-duplicates, the weaker ones are removed by hand, case by case.
+On the first run this reproduced the earlier hand-written tier for 333 of 354
+records. For a Maven artifact the repository is read from the `<scm>` of its
+newest POM. A POM that inherits it from a parent says nothing, and parents are
+not followed; those few records carry a written `repo`, and a written `tier`
+where the instrumented artifact is one of them.
 
-### Closed source
-
-Only `applications/` entries may be closed source. They give a `docs` link and
-`license: proprietary`. Library options must have a public repo.
-
-### Inferred at build time, never stored
+### Asked at build time, never stored
 
 | Fact | Source |
 |---|---|
-| Licence | GitHub licence detection for the repo |
-| Maintainer | Repo owner |
-| Description | Repo description, unless a `note` is given |
-| Archived, moved or missing repo | GitHub |
-| CNCF project and its level | The CNCF landscape file, matched by repo or org |
-| OTel tier | Repo is under `open-telemetry` |
-| Date added | Git history of the file |
+| The package exists; its repository, licence, deprecation | The registry of its type |
+| What a Python package instruments | PyPI |
+| Archived or missing repository; licence where the registry has none | GitHub |
+| The language, where the id is in no package registry | GitHub: the main language of the repository of what is instrumented. Not asked for applications |
+| CNCF project and its level | The CNCF landscape, by the repository of what is instrumented |
+
+Existence is a metadata request to the registry, never an install.
+
+### Languages
+
+An npm package is JavaScript, so most entries get their language from their id.
+An entry that is a path on GitHub does not: C++ and Swift libraries, Android
+modules, and anything in Perl or Lua. For those, the build reads the
+repository's main language from GitHub and maps it to the registry's codes
+(C and C++ are both `cpp`). An application has no language here: it is
+something you run, not something you write code against.
+
+An implementation of OpenTelemetry for a language the project does not cover
+is a record whose `instruments` is that language: `language:perl`. The entry is
+then the language, and the implementations are the ways to get telemetry from
+it. opentelemetry.io's "Other languages" page sends readers to the registry
+for exactly these. Official implementations stay out, as core packages do.
+The page lists documented languages first. The others are folded away
+beneath them, and unfold when one of them is picked, typed or linked to.
+
+### Explorer items
+
+The Explorer's records become the same shape: Python and JavaScript items are
+`pypi:` and `npm:` ids, .NET items `nuget:` ids, and Java agent modules
+`javaagent:` ids, with modules for one Maven artifact merged. What they
+instrument comes from the Explorer where it says, and from `data/explorer.yml`
+where it does not.
+
+### Output
+
+`registry.json` is a list of `{ instruments, name?, cncf?, options }`, where an
+option is `{ package?, tier, repo?, docs?, license? }`. A native option has no
+`package`: it is the entry itself. Headings, languages and links to registry
+pages follow from the ids and are derived on the page.
+
+### Known limits
+
+- A library published as several packages (`langchain` and `langchain-core`)
+  becomes several entries.
+- Platform signals such as Android ANR have nothing to name; each is its own
+  entry.
+- C++ and Swift have no dominant registry, so most of those ids are `github:`.
 
 ## Build
 
 A standalone script, with no dependency on Astro, does this in order:
 
-1. Load and validate every YAML file against the schema.
+1. Load and validate every record.
 2. Fetch the Ecosystem Explorer repo and read the latest release of each
    ecosystem it holds that is in scope: Java agent, JavaScript, Python and
-   .NET. Each becomes `otel`-tier options keyed by target.
-3. Merge generated and hand-written options into one entry per target.
-4. Infer the facts in the table above.
+   .NET. Each item becomes a record with an id of its own.
+3. Ask the package registries about every package named, GitHub about every
+   repository, and read the CNCF landscape.
+4. Work out what each record instruments, and its tier.
 5. Run the checks below.
-6. Sort options, then write `registry.json` (what the page renders) and
+6. Group the records that passed into one entry per instrumented id, order
+   them by tier, then write `registry.json` (what the page renders) and
    `report.json` (check results).
 
 The Explorer repo is read, not its website, because the website's index files
@@ -189,12 +224,16 @@ no .NET data.
 
 Java needs grouping. The Explorer lists the Java agent per module, and one
 library is often split by version range (`spring-webmvc-3.1`,
-`spring-webmvc-5.3`, `spring-webmvc-6.0`). Modules are grouped by the
-Explorer's `display_name`, which gives about 171 targets from 251 modules.
+`spring-webmvc-5.3`, `spring-webmvc-6.0`). Modules that instrument the same
+Maven artifact are merged into one record.
 
 If the Explorer repo, GitHub or the CNCF landscape cannot be reached, the build
 fails and the previous deploy stays live. It never publishes a site with
-entries missing because a source was down.
+entries missing because a source was down. A package registry that does not
+answer, after three tries, also stops the build: what it says decides what a
+record instruments and its tier, and nothing is published from a guess. So
+does a registry, or GitHub, that reports many packages or repositories missing
+at once: that is the service changing, not the packages.
 
 ## Checks and lifecycle
 
@@ -204,60 +243,94 @@ or a fact that is no longer true is not.
 | Check | Fails when |
 |---|---|
 | Schema | The file does not match the schema |
-| Duplicate | The target already has an option for the same repo or package |
-| Repo | The repo no longer exists |
-| Abandoned | The repo is archived |
-| Licence | No licence is detected and none is declared |
-| Links | `docs` does not resolve |
+| `duplicate` | The Ecosystem Explorer already lists this package |
+| `package` | The registry no longer has the package |
+| `abandoned` | The registry marks it deprecated or withdrawn, or its repository is archived |
+| `repo` | Its repository no longer exists |
+| `licence` | No licence in the registry, none detected in the repository, none declared |
+| `instruments` | It says it instruments a package that does not exist |
+| `links` | The `docs` link, or the repository path a GitHub or Go id points at, does not resolve |
 
-- **Per option, not per file:** a check fails for one option. That option is
-  marked, hidden and later removed; the other options of the target stay. A
-  target disappears from the site only when it has no visible option left,
-  and its file is deleted only when its last option is removed. The tracking
-  issue lists file plus option.
-- **On a pull request:** all checks run on the changed files and a failure
-  blocks the merge with the reason.
-- **Weekly:** all checks run on every hand-written entry. A failing entry is
+- **Per record:** a check fails for one record, which is one file. That record
+  is marked, hidden and later removed by deleting the file; other records on
+  the same entry stay. An entry disappears from the site only when no record
+  in it is left.
+- **On a pull request:** all checks run, and a new finding in a changed file
+  blocks the merge with the reason. Findings the tracking issue already lists
+  do not.
+- **Weekly:** all checks run on every hand-written record. A failing record is
   marked: it is hidden from the site and listed in one tracking issue with the
   reason and the date it first failed. If the problem is fixed, or goes away,
   the mark clears on the next run.
-- **Removal:** one standing pull request always contains exactly the entries
+- **Removal:** one standing pull request always contains exactly the records
   that have been marked for 30 days or more. It is rebuilt on every weekly
-  run, so a fixed entry drops out of it and a newly eligible one is added. If
+  run, so a fixed record drops out of it and a newly eligible one is added. If
   nothing is eligible, there is no pull request.
 - **Rescan:** a maintainer can start the same run on demand from the removal
   pull request, and does so right before merging. Merging it is the
   maintainer's roughly monthly step; nothing is removed without that merge.
-- A repo that moved is not a failure. It is reported so the link can be
-  updated.
-- Options generated from the Explorer are not checked here.
-- When the Explorer starts covering something that also has a hand-written
-  `tier: otel` option, the Duplicate check marks the hand-written one. The
-  generated option keeps showing, and the removal pull request clears the
-  hand-written one. This is how the interim OTel files go away.
-- An API or network error is never a failure. Only a definite answer marks an
-  entry.
+- A repo that moved is not a failure. The build prints it, and lists it in
+  `report.json`, so the record can be updated.
+- Explorer items are not checked here.
+- When the Explorer starts covering a package that also has a hand-written
+  record, the `duplicate` check marks the hand-written one. The Explorer's
+  keeps showing, and the removal pull request clears the hand-written one.
+  This is how the interim OTel files go away.
+- An API or network error is never a failure. Only a definite answer marks a
+  record.
 
 The tracking issue is the only place the "first failed" date is kept, so the
 checks add no commits to the repo.
 
 ## Site
 
-One page that copies today's registry: a search box, filters, and a card per
-target.
+One page: a search box, a filter rail and one table.
 
-- Reuses today's Bootstrap 5 markup and classes, the existing registry styles,
-  Font Awesome icons, and the existing client-side search script with
-  MiniSearch, adapted to the new JSON.
-- Filters: language, tier, and application or library.
+The first prototype copied today's registry cards. Cards suit entries that have
+a title, a description and tags; these have two names and three facts, so a
+card was mostly frame. The page now follows the list page of the Ecosystem
+Explorer's design system (`ecosystem-explorer/DESIGN_V1.md`): filters with
+counts beside the results, and the results as one table.
+
+- **Table:** a row group per entry. The first column is the library or
+  application and its ecosystem. The second is what to install, with licence
+  and links on a quiet line beneath, or "Built in" for native support. The
+  third is the kind of support. An entry with several ways to instrument it
+  has one line per way, best first.
+- **Filters:** language, support, and library or application, each option with
+  its count. On a narrow screen they become three rows that scroll sideways.
+- **Type and colour:** names are sans-serif; what you type to install is
+  monospace. Colour is spent in one place, the dot for the kind of support, in
+  OpenTelemetry's orange and blue. Light and dark follow the system setting.
+- **Search:** spans the page and filters as you type. A word may be the start
+  or the end of a name ("redis" finds "ioredis"), or one typo away if it is
+  long enough. It can also be a fact: a language, an ecosystem, a licence, a
+  kind of support or "cncf", so "python kafka" and "native cncf" work. The
+  entry called exactly what was typed comes first. The filter counts follow
+  the search.
+- **One place says what is shown.** The search box holds the words and every
+  filter, written as a qualifier: `language:python`, `support:native`,
+  `kind:application`. Picking a filter in the rail writes it into the box, and
+  typing or deleting one in the box presses or releases the rail. A qualifier
+  that filters is coloured in the box; one that is misspelt or unfinished
+  stays plain, which is how a mistake shows. A filter can hold several values,
+  written `language:java,python` and ticked together in the rail; an entry has
+  to match any one of them, and the filters still narrow each other. The address
+  keeps `?s=`, `?language=`, `?tier=` and `?kind=` as separate parameters, so
+  old links work.
+- **No framework:** plain CSS and the system fonts. Search is client-side with
+  MiniSearch.
 - `?s=` and `?language=` work as they do today. `?component=` is ignored so old
   links still land on the page.
-- A card shows the target name, language, the first option with its tier
-  badge, links, licence, maintainer and CNCF badge, then an "Also" list of the
-  remaining options.
-- A visible "Prototype" banner, and a short section on how to add an entry.
+- A visible "Prototype" notice. What the kinds of support mean, how to add a
+  record, and the link to `registry.json` for scripts and AI assistants are in
+  one box under the search, folded to a single line. At the foot of a list
+  this long nobody would reach them. Links that point into the box unfold it.
 
 ## Conversion
+
+This is the first conversion, done before the data model above. It is kept as
+a record of what was dropped.
 
 A one-off script converts the current registry (`data/registry` in
 opentelemetry.io at a pinned commit) into the new layout. It is throwaway.
@@ -302,17 +375,16 @@ Manual pass after the script:
 
 - Code layout, schema library, and test approach.
 - Exact shape of `registry.json` and `report.json`.
-- How the Explorer repo is fetched, and how each adapter derives a target name
-  that matches hand-written files.
+- How the Explorer repo is fetched, and how each adapter derives ids.
 - Link-check timeouts, retries and concurrency.
-- Card markup details, as long as the page reads as a copy of today's.
+- Markup details.
 
 ## Open questions
 
 These do not block the prototype.
 
-1. Where unofficial language implementations (Perl, Haskell and others) are
-   listed, if anywhere.
+1. Settled: unofficial language implementations are entries of their own kind,
+   see "Languages" under the data model.
 2. Licence of the repo and its data. Proposed: Apache-2.0 for code and
    CC-BY-4.0 for data, as in opentelemetry.io.
 3. What opentelemetry.io does with `/ecosystem/registry/` and the docs pages
@@ -321,12 +393,11 @@ These do not block the prototype.
 
 ## Decisions made without explicit confirmation
 
-- Checks apply per option: one bad option does not hide a target that still
+- Checks apply per record: one bad record does not hide an entry that still
   has a good one.
-- There is no `website` field. Every link belongs to an option.
-- Old descriptions are kept as notes only for links into shared repos.
+- There is no `website` field. Every link belongs to a record.
 - Checks run weekly, plus on demand as a rescan.
 - The tracking issue holds the "first failed" date.
 - Explorer data is read from its repo, not its website.
-- Java modules are grouped by the Explorer's display name.
+- Java agent modules are merged per Maven artifact.
 - The build fails, keeping the last deploy, when a data source is unreachable.

@@ -1,0 +1,2 @@
+instruments: go:google.golang.org/grpc
+docs: https://grpc.io/docs/guides/opentelemetry-metrics/

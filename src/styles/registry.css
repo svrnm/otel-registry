@@ -1,0 +1,857 @@
+/*
+ * The registry page. Plain CSS, no framework.
+ *
+ * Structure follows the Ecosystem Explorer's list page: a filter rail with counts beside one
+ * table. Colour is OpenTelemetry's blue and orange, and is spent in one place: the dot that
+ * says who supports an entry. Names are sans-serif; what you type to install is monospace.
+ */
+
+:root {
+  color-scheme: light dark;
+  --page: #f5f6fb;
+  --surface: #fff;
+  --head: #fafbfe;
+  --ink: #1f2330;
+  --muted: #5a6172;
+  --line: #dfe3ee;
+  --line-soft: #eceef5;
+  --hover: #f4f6fd;
+  --link: #4558a8;
+  --otel-blue: #4f62ad;
+  --otel-navy: #3d4c86;
+  --otel-orange: #f5a800;
+  --dot-grey: #8a90a2;
+  --notice-bg: #fff5d1;
+  --notice-ink: #5a4300;
+  --sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #14161f;
+    --surface: #1b1e2a;
+    --head: #1f2230;
+    --ink: #e7e9f1;
+    --muted: #a3a9ba;
+    --line: #2f3346;
+    --line-soft: #262a3a;
+    --hover: #222639;
+    --link: #a3b1f2;
+    --otel-blue: #7f92e0;
+    --dot-grey: #7d8397;
+    --notice-bg: #33290a;
+    --notice-ink: #f1dc9c;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 1rem/1.5 var(--sans);
+  -webkit-text-size-adjust: 100%;
+}
+
+a {
+  color: var(--link);
+}
+
+:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+  border-radius: 0.25rem;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The first stop for a keyboard: past the search box and the filters, straight to the list. */
+.skip {
+  position: absolute;
+  top: -4rem;
+  left: 1rem;
+  z-index: 10;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.375rem;
+  background: var(--surface);
+  color: var(--link);
+}
+
+.skip:focus {
+  top: 0.5rem;
+}
+
+.wrap {
+  max-width: 82rem;
+  margin-inline: auto;
+  padding-inline: 1.5rem;
+}
+
+/* ---------- Top bar and prototype notice ---------- */
+
+.topbar {
+  background: var(--otel-navy);
+  color: #fff;
+}
+
+.topbar .wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.25rem;
+}
+
+.topbar__brand {
+  font-weight: 600;
+  font-size: 1.0625rem;
+}
+
+.topbar__tag {
+  padding: 0.0625rem 0.5rem;
+  border-radius: 0.25rem;
+  background: var(--otel-orange);
+  color: #1f2330;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.topbar nav {
+  display: flex;
+  gap: 1.25rem;
+  margin-left: auto;
+}
+
+.topbar a {
+  color: #fff;
+  font-size: 0.9375rem;
+  text-decoration: none;
+}
+
+.topbar a:hover {
+  text-decoration: underline;
+}
+
+.notice {
+  margin: 0;
+  background: var(--notice-bg);
+  color: var(--notice-ink);
+  font-size: 0.875rem;
+}
+
+.notice .wrap {
+  padding-block: 0.5rem;
+}
+
+.notice a {
+  color: inherit;
+}
+
+/* ---------- Title and search ---------- */
+
+.intro {
+  padding-block: 2.5rem 2rem;
+}
+
+.intro h1 {
+  margin: 0;
+  font-size: 2.25rem;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+}
+
+.intro p {
+  max-width: 38rem;
+  margin: 0.5rem 0 1.5rem;
+  color: var(--muted);
+  font-size: 1.125rem;
+}
+
+/* The search box spans the page: it is the control for everything beneath it. */
+.search {
+  position: relative;
+}
+
+.search kbd {
+  position: absolute;
+  top: 50%;
+  right: 1rem;
+  translate: 0 -50%;
+  padding: 0.0625rem 0.4375rem;
+  border: 1px solid var(--line);
+  border-radius: 0.25rem;
+  color: var(--muted);
+  font: 0.8125rem var(--mono);
+  pointer-events: none;
+}
+
+/* No keyboard, or already typing: the shortcut hint would only be in the way. */
+.search input:focus ~ kbd,
+.search input:not(:placeholder-shown) ~ kbd {
+  display: none;
+}
+
+@media (hover: none) {
+  .search kbd {
+    display: none;
+  }
+}
+
+.intro .search__hint {
+  max-width: none;
+  margin: 0.625rem 0 0;
+  font-size: 0.875rem;
+}
+
+.search__hint code {
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+}
+
+.search svg {
+  position: absolute;
+  top: 50%;
+  left: 1rem;
+  width: 1.125rem;
+  height: 1.125rem;
+  translate: 0 -50%;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.search input {
+  width: 100%;
+  height: 3.25rem;
+  padding: 0 1rem 0 2.875rem;
+  border: 1px solid #b9bfd2;
+  border-radius: 0.625rem;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.0625rem;
+}
+
+.search input::placeholder {
+  color: var(--muted);
+}
+
+.search input:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--otel-blue) 35%, transparent);
+  outline-offset: 0;
+  border-color: var(--otel-blue);
+  border-radius: 0.625rem;
+}
+
+/*
+ * Colouring the filters typed into the box. An input cannot style part of its text, so once
+ * the script runs, the input's text is see-through and an exact copy underneath is coloured.
+ * The copy covers the input's text area and nothing else, and scrolls with it. These rules
+ * come after the input's own so that they win.
+ */
+.search__mirror {
+  display: none;
+}
+
+.search--live {
+  border-radius: 0.625rem;
+  background: var(--surface);
+}
+
+/* Centred the way an input centres its text, so that a reader's own line spacing moves both alike. */
+.search--live .search__mirror {
+  display: flex;
+  align-items: center;
+  position: absolute;
+  inset: 1px calc(1rem + 1px) 1px calc(2.875rem + 1px);
+  font-size: 1.0625rem;
+  white-space: pre;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.search--live input {
+  position: relative;
+  background: none;
+  color: transparent;
+  caret-color: var(--ink);
+}
+
+.search--live input::selection {
+  background: color-mix(in srgb, var(--otel-blue) 28%, transparent);
+  color: transparent;
+}
+
+/* The browser's own clear button would make the input's text area narrower than the copy. */
+.search--live input::-webkit-search-cancel-button {
+  display: none;
+}
+
+/* A filter that is understood. The tint is a shadow so that it takes no room in the line. */
+.q {
+  border-radius: 0.1875rem;
+  background: color-mix(in srgb, var(--otel-blue) 14%, transparent);
+  box-shadow: 0 0 0 0.0625rem color-mix(in srgb, var(--otel-blue) 14%, transparent);
+  color: var(--link);
+}
+
+/* Where the system takes colours away, a filter that is understood is underlined instead. */
+@media (forced-colors: active) {
+  .q {
+    text-decoration: underline;
+  }
+}
+
+/* ---------- Layout: filter rail beside the results ---------- */
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem 2rem;
+  align-items: start;
+}
+
+@media (min-width: 62em) {
+  .layout {
+    grid-template-columns: 14.5rem minmax(0, 1fr);
+  }
+
+  .facets {
+    position: sticky;
+    top: 1rem;
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
+  }
+}
+
+/* ---------- Filters ---------- */
+
+.facet + .facet {
+  margin-top: 1.5rem;
+}
+
+.facet h2 {
+  margin: 0 0 0.375rem;
+  padding-inline: 0.625rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.facet ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.facet button {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.3125rem 0.625rem;
+  border: 0;
+  border-radius: 0.375rem;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9375rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.facet button:hover {
+  background: color-mix(in srgb, var(--otel-blue) 9%, transparent);
+}
+
+.facet button[aria-pressed='true'] {
+  font-weight: 600;
+}
+
+/* "All" clears a filter. It is marked while nothing else is ticked. */
+.facet button[data-value='all'][aria-pressed='true'] {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+/* Every other option can be ticked together with its neighbours, so it carries a tick box. */
+.facet button:not([data-value='all'])::before {
+  content: '';
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+  border: 1.5px solid var(--dot-grey);
+  border-radius: 0.1875rem;
+  background: var(--surface) center / 0.75rem no-repeat;
+}
+
+.facet button[aria-pressed='true']:not([data-value='all'])::before {
+  border-color: var(--otel-blue);
+  background-color: var(--otel-blue);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.5 6.5 2.5 2.5 4.5-5.5'/%3E%3C/svg%3E");
+}
+
+.facet button[data-empty]:not([aria-pressed='true']) {
+  color: var(--muted);
+}
+
+.facet button[data-empty]:not([aria-pressed='true'])::before {
+  opacity: 0.5;
+}
+
+.facet .n {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The languages without an official implementation: folded away until asked for, or until one is picked. */
+.facet__more {
+  margin-top: 0.5rem;
+  padding-top: 0.375rem;
+  border-top: 1px solid var(--line);
+}
+
+.facet__more summary {
+  padding: 0.25rem 0.625rem;
+  border-radius: 0.375rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.facet__more summary:hover {
+  color: var(--ink);
+}
+
+.facet__more[open] summary {
+  margin-bottom: 0.125rem;
+}
+
+.facet p {
+  margin: 0.5rem 0 0;
+  padding-inline: 0.625rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+@media (max-width: 61.99em) {
+  /* The column must not grow to the width of a row of chips: the row scrolls instead. */
+  .facets {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  .facet + .facet {
+    margin-top: 0;
+  }
+
+  .facet h2 {
+    padding-inline: 0;
+  }
+
+  /* One line per filter that scrolls sideways, so the results stay close to the search box. */
+  .facet ul {
+    display: flex;
+    gap: 0.375rem;
+    margin-inline: -1.5rem;
+    padding: 2px 1.5rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .facet button {
+    width: auto;
+    white-space: nowrap;
+    padding-block: 0.25rem;
+    box-shadow: inset 0 0 0 1px var(--line);
+    background: var(--surface);
+  }
+
+  .facet button[aria-pressed='true'],
+  .facet button[data-value='all'][aria-pressed='true'] {
+    box-shadow: inset 0 0 0 2px var(--otel-blue);
+  }
+
+  .facet__more summary {
+    padding-inline: 0;
+  }
+
+  /* As chips, the ring says what is ticked. */
+  .facet button:not([data-value='all'])::before {
+    display: none;
+  }
+
+  .facet .n {
+    margin-left: 0.125rem;
+  }
+
+  .facet p {
+    padding-inline: 0;
+  }
+}
+
+/* ---------- Who supports it: the one place colour is used ---------- */
+
+.tier {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.tier::before {
+  content: '';
+  flex: none;
+  width: 0.5625rem;
+  height: 0.5625rem;
+  border-radius: 50%;
+}
+
+/* Filled: part of the project itself, or of OpenTelemetry. Ring: a separate package by someone. */
+.tier--native::before {
+  background: var(--otel-orange);
+}
+
+.tier--first-party::before {
+  box-shadow: inset 0 0 0 2px var(--otel-orange);
+}
+
+.tier--otel::before {
+  background: var(--otel-blue);
+}
+
+.tier--third-party::before {
+  box-shadow: inset 0 0 0 2px var(--dot-grey);
+}
+
+/* ---------- Results ---------- */
+
+.results__bar {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  min-height: 1.75rem;
+  margin-bottom: 0.5rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.results__bar p {
+  margin: 0;
+}
+
+.linklike {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.table {
+  border: 1px solid var(--line);
+  border-radius: 0.625rem;
+  background: var(--surface);
+  overflow: clip;
+}
+
+.table table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 0.5625rem 1rem;
+  background: var(--head);
+  box-shadow: inset 0 -1px 0 var(--line);
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.table tbody th,
+.table tbody td {
+  padding: 0.6875rem 1rem;
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+}
+
+/* A line between entries, none between the rows of one entry: they belong together. */
+.table tbody + tbody > tr:first-child > * {
+  border-top: 1px solid var(--line-soft);
+}
+
+.table tbody > tr + tr > td {
+  padding-top: 0;
+}
+
+.table tbody:hover {
+  background: var(--hover);
+}
+
+.c-name {
+  width: 33%;
+}
+
+.c-tier {
+  width: 9.75rem;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.name {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+a.name:hover,
+.pkg:hover {
+  text-decoration: underline;
+}
+
+/* What you type to install, set the way a terminal shows it. */
+.pkg {
+  font-family: var(--mono);
+  font-size: 0.84375rem;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.sub {
+  display: block;
+  margin-top: 0.0625rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.sub > * + * {
+  margin-left: 0.75rem;
+}
+
+/* Links on the quiet line stay quiet until pointed at. */
+.sub a {
+  color: inherit;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: 0.15em;
+}
+
+.sub a:hover {
+  color: var(--link);
+}
+
+.also {
+  margin-left: 0.5rem;
+}
+
+.also {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.chip {
+  padding: 0 0.375rem;
+  border: 1px solid var(--line);
+  border-radius: 0.25rem;
+  font-size: 0.75rem;
+}
+
+/* Where to look for what this registry does not list. */
+.elsewhere {
+  margin: 0 0 0.75rem;
+  padding: 0.625rem 0.875rem;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--otel-orange);
+  border-radius: 0.375rem;
+  background: var(--surface);
+  font-size: 0.9375rem;
+}
+
+.what {
+  text-decoration: none;
+}
+
+.what:hover {
+  text-decoration: underline;
+}
+
+.results:focus {
+  outline: none;
+}
+
+.empty {
+  padding: 2.5rem 1rem;
+  border: 1px dashed var(--line);
+  border-radius: 0.625rem;
+  text-align: center;
+}
+
+.empty p {
+  margin: 0 0 0.25rem;
+}
+
+.empty p + p {
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+/* Narrow screens: each entry becomes a short block instead of a table row. */
+@media (max-width: 47.99em) {
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .table table,
+  .table tbody,
+  .table tbody tr,
+  .table tbody th,
+  .table tbody td {
+    display: block;
+    width: auto;
+  }
+
+  .table tbody {
+    padding: 0.75rem 1rem;
+  }
+
+  .table tbody + tbody {
+    border-top: 1px solid var(--line-soft);
+  }
+
+  .table tbody th,
+  .table tbody td,
+  .table tbody > tr + tr > td {
+    padding: 0;
+    border: 0 !important;
+  }
+
+  .c-name {
+    margin-bottom: 0.5rem;
+  }
+
+  .c-tier {
+    margin-top: 0.125rem;
+    font-size: 0.8125rem;
+  }
+
+  .table tbody > tr + tr {
+    margin-top: 0.625rem;
+  }
+}
+
+/* ---------- About and footer ---------- */
+
+/* What a newcomer needs to know, folded into one line under the search box. */
+.about {
+  margin-top: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.625rem;
+  background: var(--surface);
+}
+
+.about summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125rem 0.75rem;
+  align-items: baseline;
+  padding: 0.625rem 1rem;
+  border-radius: 0.625rem;
+  font-size: 0.9375rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.about summary::-webkit-details-marker {
+  display: none;
+}
+
+/* A plus that turns into a minus: the box opens downwards. */
+.about summary::before {
+  content: '+';
+  width: 0.75rem;
+  color: var(--muted);
+  font-family: var(--mono);
+}
+
+.about[open] summary::before {
+  content: '\2212';
+}
+
+.about summary span {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.about__body {
+  display: grid;
+  gap: 1rem 2.5rem;
+  padding: 0.25rem 1rem 1rem 2.5rem;
+  border-top: 1px solid var(--line-soft);
+}
+
+@media (min-width: 62em) {
+  .about__body {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.about h2 {
+  margin: 0.75rem 0 0.375rem;
+  font-size: 0.9375rem;
+}
+
+.intro .about p {
+  max-width: none;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.about code {
+  font-family: var(--mono);
+  font-size: 0.875em;
+}
+
+.footer {
+  margin-top: 4rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.footer .wrap {
+  padding-block: 1.5rem;
+}

@@ -1,0 +1,13 @@
+{
+ "name": "nestjs-otel",
+ "license": "Apache-2.0",
+ "repository": {
+  "url": "git+https://github.com/pragmaticivan/nestjs-otel.git",
+  "type": "git"
+ },
+ "peerDependencies": {
+  "rxjs": "^7.1.0",
+  "@nestjs/core": ">= 11 < 13",
+  "@nestjs/common": ">= 11 < 13"
+ }
+}

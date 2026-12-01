@@ -1,0 +1,21 @@
+# What an Ecosystem Explorer item instruments, where the Explorer does not say.
+# <instrumentation id>: <id of what it instruments>
+
+npm:@opentelemetry/instrumentation-anthropic: npm:@anthropic-ai/sdk
+nuget:OpenTelemetry.Instrumentation.AspNetCore: github:dotnet/aspnetcore
+nuget:OpenTelemetry.Instrumentation.AWS: nuget:AWSSDK.Core
+nuget:OpenTelemetry.Instrumentation.AWSLambda: nuget:Amazon.Lambda.Core
+nuget:OpenTelemetry.Instrumentation.Cassandra: nuget:CassandraCSharpDriver
+nuget:OpenTelemetry.Instrumentation.ConfluentKafka: nuget:Confluent.Kafka
+nuget:OpenTelemetry.Instrumentation.EntityFrameworkCore: nuget:Microsoft.EntityFrameworkCore
+nuget:OpenTelemetry.Instrumentation.GrpcCore: nuget:Grpc.Core
+nuget:OpenTelemetry.Instrumentation.GrpcNetClient: nuget:Grpc.Net.Client
+nuget:OpenTelemetry.Instrumentation.Hangfire: nuget:Hangfire.Core
+nuget:OpenTelemetry.Instrumentation.Http: nuget:System.Net.Http
+nuget:OpenTelemetry.Instrumentation.Kusto: nuget:Microsoft.Azure.Kusto.Data
+nuget:OpenTelemetry.Instrumentation.Owin: nuget:Microsoft.Owin
+nuget:OpenTelemetry.Instrumentation.Quartz: nuget:Quartz
+nuget:OpenTelemetry.Instrumentation.ServiceFabricRemoting: nuget:Microsoft.ServiceFabric.Services.Remoting
+nuget:OpenTelemetry.Instrumentation.SqlClient: nuget:Microsoft.Data.SqlClient
+nuget:OpenTelemetry.Instrumentation.StackExchangeRedis: nuget:StackExchange.Redis
+nuget:OpenTelemetry.Instrumentation.Wcf: nuget:System.ServiceModel.Primitives

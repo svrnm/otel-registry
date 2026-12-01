@@ -17,82 +17,157 @@ thing. Where there are several ways to instrument something, they are ordered:
 
 The background and the decisions are in [docs/design.md](docs/design.md).
 
-## Add or fix an entry
+## Add or fix a record
 
-An entry is one YAML file. The path is its identity:
+Everything is identified the way its own ecosystem identifies it: `<type>:<name>`,
+for example `npm:@nestjs/core`, `gem:rails` or `maven:redis.clients:jedis`.
 
+A record is one file, and **its path is its id**: `data/<type>/<name>.yml`.
+So a package cannot be listed twice. The file says which package it
+instruments:
+
+```yaml
+# data/npm/nestjs-otel.yml
+instruments: npm:@nestjs/core
 ```
-data/libraries/<language>/<target>.yml
-data/applications/<target>.yml
+
+Everything that instruments the same package ends up in one entry.
+
+**Leave `instruments` out when the registry already says it.** Python
+instrumentation packages declare what they instrument on PyPI, so their file is
+empty or just a comment:
+
+```yaml
+# data/pypi/openinference-instrumentation-openai.yml
+# PyPI says what this instruments: pypi:openai
+```
+
+**Native support** is a file with no `instruments`: the package emits telemetry
+itself.
+
+```yaml
+# data/nuget/MassTransit.yml
+docs: https://masstransit.io/documentation/configuration/observability
+```
+
+**An application** lives on GitHub, not in a package registry, so that is its
+type. A closed product has no ecosystem and is the one thing that needs a name:
+
+```yaml
+# data/github/kubernetes/kubernetes.yml
+docs: https://kubernetes.io/docs/concepts/cluster-administration/system-traces/
 ```
 
 ```yaml
-# data/libraries/dotnet/aspnetcore.yml
-name: ASP.NET Core
-options:
-  - tier: native
-    repo: https://github.com/dotnet/aspnetcore
-    docs: https://learn.microsoft.com/aspnet/core/log-mon/metrics/metrics
+# data/web/claude-code.yml
+name: Claude Code
+docs: https://code.claude.com/docs/en/monitoring-usage
 ```
 
-```yaml
-# data/applications/traefik-proxy.yml
-name: Traefik Proxy
-options:
-  - tier: native
-    repo: https://github.com/traefik/traefik
-    docs: https://doc.traefik.io/traefik/observability/tracing/opentelemetry/
-```
+### Types
 
-| Field | Required | Meaning |
+| Type | Lives in | Example path |
 |---|---|---|
-| `name` | yes | The instrumented app or library, not the instrumentation |
-| `tier` | yes | `native`, `first-party`, `otel` or `third-party` |
-| `repo` | `repo` or `docs` | Source repository of this option |
-| `docs` | `repo` or `docs` | Page explaining how to enable telemetry |
-| `package` | no | `<ecosystem>:<name>`, for example `npm:@fastify/otel` |
-| `license` | no | SPDX identifier, only when it cannot be detected from the repository |
-| `note` | no | One line. Expected when `repo` points into a subdirectory of a shared repository |
+| `npm` | npm | `data/npm/@fastify/otel.yml` |
+| `pypi` | PyPI | `data/pypi/openinference-instrumentation-openai.yml` |
+| `gem` | RubyGems | `data/gem/opentelemetry-instrumentation-sidekiq.yml` |
+| `nuget` | NuGet | `data/nuget/MassTransit.yml` |
+| `maven` | Maven Central, as `<group>/<artifact>` | `data/maven/io.grpc/grpc-opentelemetry.yml` |
+| `go` | Go modules | `data/go/github.com/XSAM/otelsql.yml` |
+| `crates` | crates.io | `data/crates/axum-tracing-opentelemetry.yml` |
+| `hex` | Hex | `data/hex/opentelemetry_phoenix.yml` |
+| `packagist` | Packagist | `data/packagist/open-telemetry/opentelemetry-auto-laravel.yml` |
+| `cpan` | CPAN, by distribution name | `data/cpan/Plack-Middleware-OpenTelemetry.yml` |
+| `pub` | pub.dev | `data/pub/dartastic_opentelemetry.yml` |
+| `github` | GitHub, only for things in none of the registries above: an application, a plugin, a C++ or Swift library | `data/github/kubernetes/kubernetes.yml` |
+| `web` | Nowhere: a closed product | `data/web/claude-code.yml` |
+| `language` | A programming language. Only ever what a record instruments | none: see below |
 
-Everything else is read when the site is built and never stored: licence,
-maintainer and description from the repository, CNCF status from the
-[CNCF landscape](https://github.com/cncf/landscape).
+### Languages without an official implementation
 
-Rules:
+An implementation of OpenTelemetry for a language the project does not cover,
+such as Perl or OCaml, is a record like any other. What it instruments is the
+language:
 
-- File names are lower-case, with digits, hyphens and dots.
-- A library option needs a public repository.
-- Only `applications/` entries may be closed source. They give a `docs` link
-  and `license: proprietary`.
-- Instrumentation in the `open-telemetry` org is not added here. It comes from
-  the [Ecosystem Explorer](https://explorer.opentelemetry.io) when the site is
-  built. The `tier: otel` files in this repo are placeholders for languages the
-  Explorer does not cover yet.
+```yaml
+# data/github/jjatria/perl-opentelemetry.yml
+instruments: language:perl
+```
+
+Official implementations are not listed; they are in the
+[documentation](https://opentelemetry.io/docs/languages/).
+
+### Fields
+
+| Field | When |
+|---|---|
+| `instruments` | The id of what this instruments. Leave out for native support, and where the registry declares it |
+| `docs` | Optional. Expected for native support and applications |
+| `name` | Only under `data/web/` |
+| `tier`, `license`, `repo` | Overrides, only when what is inferred is wrong |
+
+Nothing else is written. When the site is built, the package registry says
+where the code lives, its licence and whether it has been withdrawn; GitHub
+says whether the repository is archived, and what language it is written in
+where the id is in no package registry; the CNCF landscape gives the CNCF
+status. There are no titles or descriptions.
+
+### Tiers are inferred
+
+1. **native**: the package instruments itself.
+2. **first-party**: the instrumentation and what it instruments have the same
+   owner on GitHub.
+3. **otel**: it lives in the `open-telemetry` org, or in a namespace only the
+   project can publish under.
+4. **third-party**: everything else.
+
+The pull-request check prints how each changed file was read, for example
+`instruments npm:@nestjs/core (written), tier third-party`, so a wrong reading
+is visible before merging.
+
+### Ecosystem Explorer items
+
+Instrumentation maintained by OpenTelemetry is not written here. It comes from
+the [Ecosystem Explorer](https://explorer.opentelemetry.io), which for Java,
+Python and most of JavaScript also says what each item instruments. Where it
+does not, [`data/explorer.yml`](data/explorer.yml) fills the gap:
+
+```yaml
+nuget:OpenTelemetry.Instrumentation.StackExchangeRedis: nuget:StackExchange.Redis
+```
 
 ## Checks, and what "marked" means
 
-Checks are about correctness, not activity. An option fails when:
+Checks are about correctness, not activity. A record fails when:
 
 | Check | Fails when |
 |---|---|
-| `repo` | The repository no longer exists |
-| `abandoned` | The repository is archived |
-| `licence` | No licence is detected and none is declared |
-| `links` | The `docs` link, or a link into a repository subdirectory, does not resolve |
-| `duplicate` | The target already has an option for the same repository or package |
+| `duplicate` | The Ecosystem Explorer already lists this package |
+| `package` | The registry no longer has the package |
+| `abandoned` | The registry marks it deprecated or withdrawn, or its repository is archived |
+| `repo` | Its repository no longer exists |
+| `licence` | No licence in the registry, none detected in the repository, none declared |
+| `instruments` | It says it instruments a package that does not exist |
+| `links` | The `docs` link, or the repository path a GitHub or Go id points at, does not resolve |
 
-- **Pull requests:** a failing option in a changed file blocks the merge.
-- **Weekly scan:** a failing option is *marked*. It is hidden from the site and
-  listed in the issue "Marked entries" with the reason and the date.
-- **Follow up:** fix the entry, or the cause, and the mark clears on the next
-  scan.
-- **Removal:** one standing pull request holds the options that have been
+Existence is checked by asking each registry for the package metadata, never by
+installing anything.
+
+- **Pull requests:** a new finding in a changed file blocks the merge.
+  Findings the tracking issue already lists do not.
+- **Every build of the site** leaves out a record that fails a check at that
+  moment.
+- **Weekly scan:** a failing record is *marked*: listed in the issue "Marked
+  records" with the reason and the date it first failed.
+- **Follow up:** fix the record, or the cause. The mark clears on the next scan
+  that can answer the check it failed.
+- **Removal:** one standing pull request deletes the files that have been
   marked for 30 days. A maintainer rescans (run the *Scan* workflow by hand)
   and merges it.
 - A network or API error never marks anything.
 
-A check applies to one option. A target stays visible as long as it has one
-option left.
+A check applies to one record. An entry stays visible as long as one record in
+it is left.
 
 ## Run it locally
 
@@ -105,23 +180,27 @@ GITHUB_TOKEN=$(gh auth token) npm run build   # builds data, then the site into 
 npx astro preview
 ```
 
-Without `GITHUB_TOKEN` the build still works, but nothing is inferred and
-nothing is checked.
+Without `GITHUB_TOKEN` the build still works. The package registries and the
+links are asked and checked as usual; what only GitHub knows is missing:
+whether a repository is archived or gone, licences GitHub detects, and the
+language of entries that are in no package registry. The scan does nothing
+without a token.
+
+If a package registry does not answer after three tries, the build stops
+instead of publishing a guess. Run it again.
 
 ## How it is put together
 
-- `data/`: the hand-written entries.
+- `data/`: the hand-written records, and `explorer.yml`.
 - `src/registry/`: plain TypeScript with no dependency on the page. It loads
-  the entries, reads the Ecosystem Explorer's data, infers facts, runs the
-  checks and writes `public/registry.json` and `report.json`.
+  the records, reads the Ecosystem Explorer's data, asks the package registries
+  and GitHub, runs the checks and writes `public/registry.json` and
+  `report.json`.
 - `src/pages/`, `src/components/`: one Astro page that renders
-  `registry.json`. It is a visual copy of today's registry and is meant to be
-  replaceable.
+  `registry.json` as a search box, filters and one table, in plain CSS. It is
+  meant to be replaceable.
 - `.github/workflows/`: the pull-request check and the weekly scan.
-- `scripts/convert.ts`: the one-off conversion from opentelemetry.io's
-  `data/registry`. Kept for reference.
-
-The entries were converted from the registry data in
+The records were converted from the registry data in
 [open-telemetry/opentelemetry.io](https://github.com/open-telemetry/opentelemetry.io/tree/main/data/registry).
 
 ## Licence
@@ -131,7 +210,16 @@ Apache-2.0 for the code and CC-BY-4.0 for the data, as in opentelemetry.io.
 
 ## Deploying
 
-The site is static and builds on Netlify with `npm run build`.
+Not set up yet. Today a snapshot is built by hand and pushed to the `gh-pages`
+branch, which GitHub Pages serves at <https://svrnm.github.io/otel-registry/>:
+
+```sh
+BASE_PATH=/otel-registry/ npx astro build --outDir <folder>   # after `npm run data`
+```
+
+Nothing rebuilds it, so facts read at build time go stale until someone does.
+
+The site is static and is meant to build on Netlify with `npm run build`:
 
 - Set `GITHUB_TOKEN` (read-only access to public repositories) in the Netlify
   site's environment variables.

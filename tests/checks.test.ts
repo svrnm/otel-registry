@@ -1,106 +1,86 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkLinks, linksToCheck, runChecks } from '../src/registry/checks.ts';
+import { checkLinks, linksToCheck, runChecks, unknownChecks } from '../src/registry/checks.ts';
 import type { LinkStatus } from '../src/registry/checks.ts';
-import type { HandTarget, HandOption } from '../src/registry/targets.ts';
-import type { GeneratedTarget } from '../src/registry/explorer.ts';
+import type { Instrumentation } from '../src/registry/resolve.ts';
+import type { Lookup, PackageInfo } from '../src/registry/registries.ts';
 import type { Facts, RepoFacts } from '../src/registry/facts.ts';
+import type { Id } from '../src/registry/ids.ts';
 
-const lib = (id: string, ...options: HandOption[]): HandTarget => ({
-  id: `libraries/js/${id}`, file: `libraries/js/${id}.yml`, kind: 'library', language: 'js', name: id, options,
+const item = (over: Partial<Instrumentation> = {}): Instrumentation => ({
+  id: 'npm:x-otel', file: 'npm/x-otel.yml', instruments: 'npm:x', self: false, how: 'written', tier: 'third-party', repo: 'https://github.com/acme/x-otel', license: 'MIT', ...over,
 });
+const lookup = (o: Record<string, PackageInfo | 'unknown'>): Lookup => new Map(Object.entries(o) as [Id, PackageInfo][]);
 const ok = (over: Partial<RepoFacts> = {}): RepoFacts => ({ exists: true, archived: false, license: 'MIT', owner: 'acme', ...over });
-const facts = (entries: Record<string, RepoFacts | 'unknown'>): Facts => new Map(Object.entries(entries));
+const facts = (o: Record<string, RepoFacts | 'unknown'>): Facts => new Map(Object.entries(o));
+const GOOD = lookup({ 'npm:x-otel': { exists: true }, 'npm:x': { exists: true } });
+const FACTS = facts({ 'acme/x-otel': ok() });
 const noLinks = new Map<string, LinkStatus>();
-const opt = (over: Partial<HandOption> = {}): HandOption => ({ tier: 'third-party', repo: 'https://github.com/acme/x', ...over });
+const none = new Set<Id>();
+const check = (i: Instrumentation, l = GOOD, f = FACTS, links = noLinks, ex = none) => runChecks([i], ex, l, f, links).map((x) => [x.file, x.check]);
 
-test('healthy option has no finding', () => {
-  assert.deepEqual(runChecks([lib('x', opt())], [], facts({ 'acme/x': ok() }), noLinks), []);
+test('a healthy record has no finding', () => assert.deepEqual(check(item()), []));
+
+test('a package the Explorer already lists is a duplicate', () => {
+  assert.deepEqual(check(item(), GOOD, FACTS, noLinks, new Set<Id>(['npm:x-otel'])), [['npm/x-otel.yml', 'duplicate']]);
 });
 
-test('repo that no longer exists is marked', () => {
-  const f = runChecks([lib('x', opt())], [], facts({ 'acme/x': { exists: false, archived: false, owner: 'acme' } }), noLinks);
-  assert.deepEqual(f.map((x) => [x.file, x.option, x.check]), [['libraries/js/x.yml', 0, 'repo']]);
+test('a package its registry no longer has is marked', () => {
+  assert.deepEqual(check(item(), lookup({ 'npm:x-otel': { exists: false }, 'npm:x': { exists: true } })), [['npm/x-otel.yml', 'package']]);
 });
 
-test('archived repo is marked abandoned', () => {
-  assert.equal(runChecks([lib('x', opt())], [], facts({ 'acme/x': ok({ archived: true }) }), noLinks)[0].check, 'abandoned');
+test('deprecated in the registry, or an archived repository, is abandoned', () => {
+  assert.deepEqual(check(item(), lookup({ 'npm:x-otel': { exists: true, deprecated: true }, 'npm:x': { exists: true } })), [['npm/x-otel.yml', 'abandoned']]);
+  assert.deepEqual(check(item(), GOOD, facts({ 'acme/x-otel': ok({ archived: true }) })), [['npm/x-otel.yml', 'abandoned']]);
 });
 
-test('no detected and no declared licence is marked', () => {
-  assert.equal(runChecks([lib('x', opt())], [], facts({ 'acme/x': ok({ license: undefined }) }), noLinks)[0].check, 'licence');
+test('a repository that is gone is marked', () => {
+  assert.deepEqual(check(item(), GOOD, facts({ 'acme/x-otel': { exists: false, archived: false, owner: 'acme' } })), [['npm/x-otel.yml', 'repo']]);
 });
 
-test('declared license satisfies the licence check', () => {
-  assert.deepEqual(runChecks([lib('x', opt({ license: 'Artistic-1.0-Perl' }))], [], facts({ 'acme/x': ok({ license: undefined }) }), noLinks), []);
+test('no licence anywhere is marked; a closed product is exempt', () => {
+  assert.deepEqual(check(item({ license: undefined })), [['npm/x-otel.yml', 'licence']]);
+  // With a repository on record and no licence in it, a closed product is still not asked for one.
+  const closed = item({ id: 'web:product', file: 'web/product.yml', instruments: 'web:product', self: true, tier: 'native', license: undefined, docs: 'https://v.example/otel', name: 'Product' });
+  assert.deepEqual(check(closed, lookup({ 'web:product': { exists: true } })), []);
+  assert.deepEqual(check({ ...closed, id: 'npm:product', file: 'npm/product.yml' }, lookup({ 'npm:product': { exists: true } })), [['npm/product.yml', 'licence']]);
 });
 
-test('dead docs link is marked', () => {
-  const links = new Map<string, LinkStatus>([['https://docs.example/x', 'dead']]);
-  assert.equal(runChecks([lib('x', opt({ docs: 'https://docs.example/x' }))], [], facts({ 'acme/x': ok() }), links)[0].check, 'links');
+test('instrumenting a package that does not exist is marked', () => {
+  assert.deepEqual(check(item(), lookup({ 'npm:x-otel': { exists: true }, 'npm:x': { exists: false } })), [['npm/x-otel.yml', 'instruments']]);
 });
 
-test('dead subdirectory repo link is marked', () => {
-  const repo = 'https://github.com/acme/mono/tree/main/packages/x';
-  const f = runChecks([lib('x', opt({ repo }))], [], facts({ 'acme/mono': ok() }), new Map<string, LinkStatus>([[repo, 'dead']]));
-  assert.equal(f[0].check, 'links');
+test('a dead docs link is marked', () => {
+  const links = new Map<string, LinkStatus>([['https://d.example/x', 'dead']]);
+  assert.deepEqual(check(item({ docs: 'https://d.example/x' }), GOOD, FACTS, links), [['npm/x-otel.yml', 'links']]);
 });
 
-test('dead non-GitHub repo link is marked as repo', () => {
-  const repo = 'https://gitlab.com/acme/x';
-  assert.equal(runChecks([lib('x', opt({ repo, license: 'MIT' }))], [], facts({}), new Map<string, LinkStatus>([[repo, 'dead']]))[0].check, 'repo');
+test('no definite answer is never a finding', () => {
+  const unknown = lookup({ 'npm:x-otel': 'unknown', 'npm:x': 'unknown' });
+  assert.deepEqual(check(item({ docs: 'https://d.example/x' }), unknown, facts({ 'acme/x-otel': 'unknown' }), new Map<string, LinkStatus>([['https://d.example/x', 'unknown']])), []);
+  assert.deepEqual(check(item(), lookup({}), facts({})), []);
 });
 
-test('unknown facts produce no finding', () => {
-  assert.deepEqual(runChecks([lib('x', opt())], [], facts({ 'acme/x': 'unknown' }), noLinks), []);
-  assert.deepEqual(runChecks([lib('x', opt())], [], facts({}), noLinks), []);
+test('Explorer records are not checked', () => {
+  assert.deepEqual(runChecks([item({ file: undefined })], none, lookup({ 'npm:x-otel': { exists: false } }), FACTS, noLinks), []);
 });
 
-test('unknown link status produces no finding', () => {
-  const links = new Map<string, LinkStatus>([['https://docs.example/x', 'unknown']]);
-  assert.deepEqual(runChecks([lib('x', opt({ docs: 'https://docs.example/x' }))], [], facts({ 'acme/x': ok() }), links), []);
+test('unknownChecks says, per record, which checks got no answer this run', () => {
+  const a = item();
+  const b = item({ id: 'npm:b', file: 'npm/b.yml', repo: 'https://github.com/acme/b' });
+  const c = item({ id: 'npm:c', file: 'npm/c.yml', repo: 'https://github.com/acme/c', docs: 'https://d.example/c' });
+  const d = item({ id: 'npm:d', file: 'npm/d.yml', repo: 'https://github.com/acme/d' });
+  const l = lookup({ 'npm:x-otel': { exists: true }, 'npm:b': 'unknown', 'npm:c': { exists: true }, 'npm:d': { exists: true }, 'npm:x': { exists: true } });
+  const f = facts({ 'acme/x-otel': ok(), 'acme/b': ok(), 'acme/c': ok(), 'acme/d': 'unknown' });
+  assert.deepEqual(unknownChecks([a, b, c, d], l, f, noLinks), {
+    'npm/b.yml': ['package', 'abandoned', 'licence'],
+    'npm/c.yml': ['links'],
+    'npm/d.yml': ['abandoned', 'repo', 'licence'],
+  });
 });
 
-test('second option with the same repo or package is a duplicate', () => {
-  const sameRepo = runChecks([lib('x', opt(), opt({ repo: 'https://github.com/Acme/x/' }))], [], facts({ 'acme/x': ok() }), noLinks);
-  assert.deepEqual(sameRepo.map((x) => [x.option, x.check]), [[1, 'duplicate']]);
-  const samePkg = runChecks(
-    [lib('x', opt({ package: 'npm:x-otel' }), opt({ repo: 'https://github.com/other/y', package: 'npm:x-otel' }))],
-    [], facts({ 'acme/x': ok(), 'other/y': ok() }), noLinks,
-  );
-  assert.deepEqual(samePkg.map((x) => [x.option, x.check]), [[1, 'duplicate']]);
-});
-
-test('hand-written otel option duplicating the generated one is marked', () => {
-  const generated: GeneratedTarget[] = [{
-    id: 'libraries/js/express', language: 'js', name: 'express',
-    option: { tier: 'otel', repo: 'https://github.com/open-telemetry/opentelemetry-js-contrib/tree/main/packages/instrumentation-express', package: 'npm:@opentelemetry/instrumentation-express' },
-  }];
-  const hand = lib(
-    'express',
-    opt({ tier: 'first-party', repo: 'https://github.com/expressjs/otel' }),
-    opt({ tier: 'otel', repo: 'https://github.com/open-telemetry/opentelemetry-js-contrib/tree/main/plugins/node/opentelemetry-instrumentation-express' }),
-  );
-  const f = runChecks([hand], generated, facts({ 'expressjs/otel': ok(), 'open-telemetry/opentelemetry-js-contrib': ok() }), noLinks);
-  assert.deepEqual(f.map((x) => [x.option, x.check]), [[1, 'duplicate']]);
-});
-
-test('a third-party option on a target the Explorer covers is not a duplicate', () => {
-  const generated: GeneratedTarget[] = [{ id: 'libraries/js/x', language: 'js', name: 'x', option: { tier: 'otel', repo: 'https://github.com/open-telemetry/opentelemetry-js-contrib/tree/main/packages/instrumentation-x' } }];
-  assert.deepEqual(runChecks([lib('x', opt())], generated, facts({ 'acme/x': ok() }), noLinks), []);
-});
-
-test('at most one finding per option, duplicate first', () => {
-  const f = runChecks([lib('x', opt(), opt())], [], facts({ 'acme/x': ok({ archived: true }) }), noLinks);
-  assert.deepEqual(f.map((x) => [x.option, x.check]), [[0, 'abandoned'], [1, 'duplicate']]);
-});
-
-test('linksToCheck lists docs, subdirectory repos and non-GitHub repos, once each', () => {
-  const urls = linksToCheck([
-    lib('x', opt({ docs: 'https://d.example/a' }), opt({ repo: 'https://github.com/a/b/tree/main/p', docs: 'https://d.example/a' })),
-    lib('y', opt({ repo: 'https://gitlab.com/a/b' })),
-  ]);
-  assert.deepEqual(urls.sort(), ['https://d.example/a', 'https://github.com/a/b/tree/main/p', 'https://gitlab.com/a/b']);
+test('linksToCheck lists the docs links of hand-written records, once each', () => {
+  assert.deepEqual(linksToCheck([item({ docs: 'https://d.example/a' }), item({ id: 'npm:y', file: 'npm/y.yml', docs: 'https://d.example/a' }), item({ file: undefined, docs: 'https://d.example/explorer' })]), ['https://d.example/a']);
 });
 
 test('403, 429, 500 and a network error are unknown, 404 and 410 are dead, 200 is ok', async () => {
@@ -110,22 +90,24 @@ test('403, 429, 500 and a network error are unknown, 404 and 410 are dead, 200 i
     return new Response('', { status: statuses[String(url)] });
   };
   const r = await checkLinks([...Object.keys(statuses), 'https://a/throws'], fake as typeof fetch);
-  assert.deepEqual(Object.fromEntries(r), {
-    'https://a/200': 'ok', 'https://a/403': 'unknown', 'https://a/404': 'dead', 'https://a/410': 'dead',
-    'https://a/429': 'unknown', 'https://a/500': 'unknown', 'https://a/throws': 'unknown',
-  });
+  assert.deepEqual(Object.fromEntries(r), { 'https://a/200': 'ok', 'https://a/403': 'unknown', 'https://a/404': 'dead', 'https://a/410': 'dead', 'https://a/429': 'unknown', 'https://a/500': 'unknown', 'https://a/throws': 'unknown' });
 });
 
-test('unknownOptions lists options whose facts or link status gave no definite answer', async () => {
-  const { unknownOptions } = await import('../src/registry/checks.ts');
-  const targets = [
-    lib('a', opt()),                                                            // facts known
-    lib('b', opt({ repo: 'https://github.com/acme/b' })),                       // facts unknown
-    lib('c', opt({ repo: 'https://github.com/acme/c', docs: 'https://d.example/c' })), // link unknown
-    lib('d', opt({ repo: 'https://github.com/acme/d', docs: 'https://d.example/d' })), // all known
-    lib('e', opt({ repo: 'https://github.com/acme/mono/tree/main/e' })),        // subdirectory link never answered
-  ];
-  const f = facts({ 'acme/x': ok(), 'acme/b': 'unknown', 'acme/c': ok(), 'acme/d': ok(), 'acme/mono': ok() });
-  const links = new Map<string, LinkStatus>([['https://d.example/c', 'unknown'], ['https://d.example/d', 'ok']]);
-  assert.deepEqual(unknownOptions(targets, f, links), ['libraries/js/b.yml#0', 'libraries/js/c.yml#0', 'libraries/js/e.yml#0']);
+test('a repository path that no longer exists is marked', () => {
+  const repo = 'https://github.com/acme/mono/tree/HEAD/packages/x-otel';
+  const byId = item({ id: 'go:github.com/acme/mono/packages/x-otel', file: 'go/github.com/acme/mono/packages/x-otel.yml', repo });
+  const l = lookup({ 'go:github.com/acme/mono/packages/x-otel': { exists: true, repo }, 'npm:x': { exists: true } });
+  const dead = new Map<string, LinkStatus>([[repo, 'dead']]);
+  assert.deepEqual(check(byId, l, facts({ 'acme/mono': ok() }), dead), [[byId.file, 'links']]);
+  assert.deepEqual(linksToCheck([byId, item({ id: 'npm:y', file: 'npm/y.yml', repo })]), [repo]);
+  assert.deepEqual(unknownChecks([byId], l, facts({ 'acme/mono': ok() }), noLinks), { [byId.file]: ['links'] });
+});
+
+test('a stale repository path in registry metadata does not hide a package that exists', () => {
+  // The path check is for links that follow from our own ids (GitHub, Go), not for what a registry says.
+  const repo = 'https://github.com/acme/mono/tree/HEAD/packages/x-otel';
+  const dead = new Map<string, LinkStatus>([[repo, 'dead']]);
+  assert.deepEqual(check(item({ repo }), GOOD, facts({ 'acme/mono': ok() }), dead), []);
+  const byId = item({ id: 'github:acme/mono/packages/x-otel', file: 'github/acme/mono/packages/x-otel.yml', repo });
+  assert.deepEqual(check(byId, lookup({ 'npm:x': { exists: true } }), facts({ 'acme/mono': ok() }), dead), [['github/acme/mono/packages/x-otel.yml', 'links']]);
 });

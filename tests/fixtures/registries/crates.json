@@ -1,0 +1,14 @@
+{
+ "crate": {
+  "name": "axum-tracing-opentelemetry",
+  "repository": "https://github.com/davidB/tracing-opentelemetry-instrumentation-sdk",
+  "max_version": "0.42.1"
+ },
+ "versions": [
+  {
+   "num": "0.42.1",
+   "license": "CC0-1.0",
+   "yanked": false
+  }
+ ]
+}

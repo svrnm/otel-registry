@@ -1,5 +1,0 @@
-name: Thanos
-options:
-  - tier: native
-    repo: https://github.com/thanos-io/thanos
-    docs: https://thanos.io/tip/thanos/tracing.md/#opentelemetry-otlp

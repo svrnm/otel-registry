@@ -1,0 +1,15 @@
+{
+ "packages": {
+  "open-telemetry/opentelemetry-auto-laravel": [
+   {
+    "name": "open-telemetry/opentelemetry-auto-laravel",
+    "license": [
+     "Apache-2.0"
+    ],
+    "source": {
+     "url": "https://github.com/opentelemetry-php/contrib-auto-laravel.git"
+    }
+   }
+  ]
+ }
+}

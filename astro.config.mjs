@@ -1,7 +1,4 @@
 import { defineConfig } from 'astro/config';
 
-export default defineConfig({
-  vite: {
-    css: { preprocessorOptions: { scss: { quietDeps: true, silenceDeprecations: ['import', 'global-builtin', 'color-functions', 'if-function'] } } },
-  },
-});
+// BASE_PATH is for hosting under a sub-path, such as GitHub Pages: BASE_PATH=/otel-registry/
+export default defineConfig({ base: process.env.BASE_PATH || '/' });

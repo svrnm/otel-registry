@@ -1,5 +1,0 @@
-name: MSSQL
-options:
-  - tier: third-party
-    repo: https://github.com/mnadeem/opentelemetry-instrumentation-mssql
-    license: Apache-2.0

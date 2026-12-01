@@ -21,3 +21,9 @@ test('a manual run can set the removal threshold', () => {
   assert.ok(scan.on.workflow_dispatch.inputs.remove_after_days);
   assert.ok(JSON.stringify(steps[indexOf('lifecycle.ts')]).includes('REMOVE_AFTER_DAYS'));
 });
+
+test('the pull-request check still builds the site when an entry check fails', () => {
+  const check: any = load(readFileSync(new URL('../.github/workflows/check.yml', import.meta.url), 'utf8'));
+  const build = check.jobs.check.steps.find((s: any) => String(s.run ?? '').includes('astro build'));
+  assert.equal(build.if, '${{ !cancelled() }}');
+});

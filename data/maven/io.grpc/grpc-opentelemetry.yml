@@ -1,0 +1,3 @@
+instruments: maven:io.grpc:grpc-core
+docs: https://grpc.io/docs/guides/opentelemetry-metrics/
+tier: first-party

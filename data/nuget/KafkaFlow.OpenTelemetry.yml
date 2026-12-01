@@ -1,0 +1,2 @@
+instruments: nuget:KafkaFlow
+docs: https://farfetch.github.io/kafkaflow/docs/guides/open-telemetry
