@@ -10,8 +10,8 @@ import type { Facts } from './facts.ts';
 
 export interface Instrumentation {
   id: Id;
-  /** Set for hand-written records; Explorer records have no file. */
-  file?: string;
+  /** Set for hand-written records, not for what the Ecosystem Explorer lists. */
+  written?: true;
   /** Its own id when it instruments nothing else. */
   instruments: Id;
   self: boolean;
@@ -59,7 +59,7 @@ export function resolve(files: FileRecord[], explorer: ExplorerRecord[], lookup:
     const sameOwner = !!owner(repo) && owner(repo) === owner(repoOf(lookup, instruments));
     const tier = f.tier ?? (isOtel(f.id, repo) ? 'otel' : self ? 'native' : sameOwner ? 'first-party' : 'third-party');
     return {
-      id: f.id, file: f.file, instruments, self, how, tier,
+      id: f.id, written: true, instruments, self, how, tier,
       ...(repo ? { repo } : {}), ...(f.docs ? { docs: f.docs } : {}), ...(f.name ? { name: f.name } : {}), ...(license ? { license } : {}),
     };
   });

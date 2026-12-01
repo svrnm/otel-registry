@@ -1,0 +1,20 @@
+# NuGet packages, named as on nuget.org.
+# One record per package, in alphabetical order. A name with nothing after it has nothing to
+# add: the package instruments itself, or its registry says what it instruments.
+
+KafkaFlow.OpenTelemetry:
+  instruments: nuget:KafkaFlow
+  docs: https://farfetch.github.io/kafkaflow/docs/guides/open-telemetry
+MassTransit: { docs: https://masstransit.io/documentation/configuration/observability }
+NServiceBus:
+  docs: https://docs.particular.net/nservicebus/operations/opentelemetry
+  license: RPL-1.5
+OpenTelemetry.Instrumentation.ElasticsearchClient:
+  instruments: nuget:Elastic.Clients.Elasticsearch
+OpenTelemetry.Instrumentation.MassTransit: { instruments: nuget:MassTransit }
+OpenTelemetry.Instrumentation.MySqlData: { instruments: nuget:MySql.Data }
+System.Net.Http:
+  docs: https://learn.microsoft.com/dotnet/core/diagnostics/built-in-metrics-system-net
+ThrottlingTroll: { docs: https://github.com/ThrottlingTroll/ThrottlingTroll/wiki#telemetry }
+ZiggyCreatures.FusionCache:
+  docs: https://github.com/ZiggyCreatures/FusionCache/blob/main/docs/OpenTelemetry.md

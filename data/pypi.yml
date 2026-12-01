@@ -1,0 +1,44 @@
+# Python packages, named as on pypi.org.
+# One record per package, in alphabetical order. A name with nothing after it has nothing to
+# add: the package instruments itself, or its registry says what it instruments.
+
+azure-core-tracing-opentelemetry: { instruments: pypi:azure-core }
+csvpath:
+  docs: https://www.csvpath.org/getting-started/dataops-integrations/getting-started-with-csvpath-+-opentelemetry
+elasticsearch:
+  docs: https://www.elastic.co/guide/en/elasticsearch/client/python-api/current/opentelemetry.html
+genai-otel-instrument: { tier: third-party }
+grpcio-observability:
+  instruments: pypi:grpcio
+  docs: https://grpc.io/docs/guides/opentelemetry-metrics/
+mlflow: { docs: https://mlflow.org/docs/latest/llms/tracing/index.html }
+openinference-instrumentation-bedrock:
+openinference-instrumentation-dspy:
+openinference-instrumentation-haystack:
+openinference-instrumentation-langchain:
+openinference-instrumentation-llama-index:
+openinference-instrumentation-mistralai:
+openinference-instrumentation-openai:
+opentelemetry-instrumentation-anthropic:
+opentelemetry-instrumentation-chromadb:
+opentelemetry-instrumentation-cohere:
+opentelemetry-instrumentation-genai-anthropic:
+opentelemetry-instrumentation-genai-langchain:
+opentelemetry-instrumentation-genai-openai:
+opentelemetry-instrumentation-genai-openai-agents:
+opentelemetry-instrumentation-google-genai:
+opentelemetry-instrumentation-haystack:
+opentelemetry-instrumentation-langchain:
+opentelemetry-instrumentation-llamaindex:
+opentelemetry-instrumentation-milvus:
+opentelemetry-instrumentation-mistralai:
+opentelemetry-instrumentation-ollama:
+opentelemetry-instrumentation-openai:
+opentelemetry-instrumentation-pinecone:
+opentelemetry-instrumentation-qdrant:
+opentelemetry-instrumentation-replicate:
+opentelemetry-instrumentation-transformers:
+opentelemetry-instrumentation-vertexai:
+opentelemetry-instrumentation-watsonx:
+opentelemetry-instrumentation-weaviate:
+opentelemetry-opentracing-shim: { instruments: pypi:opentracing }

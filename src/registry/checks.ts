@@ -9,13 +9,13 @@ import type { Facts } from './facts.ts';
 
 export type Check = 'duplicate' | 'package' | 'abandoned' | 'repo' | 'licence' | 'instruments' | 'links';
 export interface Finding {
-  file: string;
+  id: Id;
   check: Check;
   reason: string;
 }
 export type LinkStatus = 'ok' | 'dead' | 'unknown';
 
-const written = (items: Instrumentation[]) => items.filter((i): i is Instrumentation & { file: string } => !!i.file);
+const written = (items: Instrumentation[]) => items.filter((i) => i.written);
 
 /**
  * GitHub answers for a repository, not for a path inside it; a path that follows from our own id
@@ -48,11 +48,11 @@ export async function checkLinks(urls: string[], fetchImpl: typeof fetch = fetch
   return result;
 }
 
-/** At most one finding per file; the first matching rule wins. */
+/** At most one finding per record; the first matching rule wins. */
 export function runChecks(items: Instrumentation[], explorerIds: Set<Id>, lookup: Lookup, facts: Facts, links: Map<string, LinkStatus>): Finding[] {
   const findings: Finding[] = [];
   for (const i of written(items)) {
-    const add = (check: Check, reason: string) => findings.push({ file: i.file, check, reason });
+    const add = (check: Check, reason: string) => findings.push({ id: i.id, check, reason });
     const pkg = lookup.get(i.id);
     const known = pkg && pkg !== 'unknown' ? pkg : undefined;
     const key = repoKey(i.repo);
@@ -74,7 +74,7 @@ export function runChecks(items: Instrumentation[], explorerIds: Set<Id>, lookup
 }
 
 /**
- * Per file, the checks that got no answer this run: from a registry, from GitHub or from a link.
+ * Per record, the checks that got no answer this run: from a registry, from GitHub or from a link.
  * A mark is carried over only while its own check is in this list, so that it clears as soon as
  * that check can be answered, whatever else about the record cannot be.
  */
@@ -89,7 +89,7 @@ export function unknownChecks(items: Instrumentation[], lookup: Lookup, facts: F
     const noTarget = !i.self && lookup.get(i.instruments) === 'unknown';
     const noLink = (!!i.docs && !definite(i.docs)) || (!!pathToCheck(i) && !definite(i.repo!));
     const checks: (Check | false)[] = [noPackage && 'package', (noPackage || noRepo) && 'abandoned', noRepo && 'repo', (noPackage || noRepo) && 'licence', noTarget && 'instruments', noLink && 'links'];
-    if (checks.some(Boolean)) out[i.file] = checks.filter((c): c is Check => !!c);
+    if (checks.some(Boolean)) out[i.id] = checks.filter((c): c is Check => !!c);
   }
   return out;
 }

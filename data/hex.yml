@@ -1,0 +1,22 @@
+# Erlang and Elixir packages, named as on hex.pm.
+# One record per package, in alphabetical order. A name with nothing after it has nothing to
+# add: the package instruments itself, or its registry says what it instruments.
+
+opentelemetry_bandit: { instruments: hex:bandit }
+opentelemetry_broadway:
+  instruments: hex:broadway
+  repo: https://github.com/open-telemetry/opentelemetry-erlang-contrib/tree/main/instrumentation/opentelemetry_broadway
+opentelemetry_commanded: { instruments: hex:commanded }
+opentelemetry_cowboy: { instruments: hex:cowboy }
+opentelemetry_dataloader: { instruments: hex:dataloader }
+opentelemetry_ecto: { instruments: hex:ecto }
+opentelemetry_elli: { instruments: hex:elli }
+opentelemetry_finch: { instruments: hex:finch }
+opentelemetry_grpcbox: { instruments: hex:grpcbox }
+opentelemetry_nebulex: { instruments: hex:nebulex }
+opentelemetry_oban: { instruments: hex:oban }
+opentelemetry_phoenix: { instruments: hex:phoenix }
+opentelemetry_redix: { instruments: hex:redix }
+opentelemetry_req: { instruments: hex:req }
+opentelemetry_tesla: { instruments: hex:tesla }
+opentelemetry_xandra: { instruments: hex:xandra }

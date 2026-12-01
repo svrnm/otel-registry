@@ -31,8 +31,8 @@ review it. If it works, it moves to `registry.opentelemetry.io`.
    library.
 3. Each entry lists the ways to instrument it, ordered by tier: native, then
    first-party, then OTel-owned, then third-party.
-4. A contributor adds one small file named after a package, saying which
-   package it instruments. Everything else is read or inferred when the site
+4. A contributor adds one line to the file of the package's ecosystem: the
+   package's name and which package it instruments. Everything else is read or inferred when the site
    is built.
 5. OTel-owned instrumentation comes from the Ecosystem Explorer's data at build
    time wherever the Explorer has it.
@@ -106,22 +106,29 @@ verify. The model below replaces both.
 `maven:redis.clients:jedis`. Things in no package ecosystem use where they do
 live: `github:<owner>/<repo>`, or `web:<slug>` for a closed product.
 
-**One record per instrumentation, and the path is the id:**
-`data/<type>/<name>.yml`. A package cannot be listed twice.
+**One record per instrumentation, and the file and the name are the id:**
+`data/<type>.yml` holds one key per package. A package cannot be listed twice.
 
 **A record says what it instruments**, as another id:
 
 ```yaml
-# data/npm/nestjs-otel.yml
-instruments: npm:@nestjs/core
+# data/npm.yml
+nestjs-otel: { instruments: npm:@nestjs/core }
 ```
 
-- It is left out where the registry declares it (PyPI does); the file is then
-  empty or a comment.
+Until 2026-12-01 every record was a file of its own, `data/<type>/<name>.yml`.
+Names with a slash in them became folders: 210 folders for 365 records, 175 of
+them holding a single item, and 331 of the files held one line or none. One
+file per ecosystem keeps every name as its ecosystem writes it and needs no
+folders. The price is that two pull requests adding neighbouring lines can
+conflict, which alphabetical order keeps rare.
+
+- It is left out where the registry declares it (PyPI does); the record is then
+  the name alone.
 - A record with no `instruments`, and none declared, is native support: the
   package emits telemetry itself.
 - **An entry is everything with the same `instruments` id.** Nobody has to find
-  or edit another contributor's file.
+  or edit another contributor's record.
 
 ### Fields
 
@@ -251,12 +258,13 @@ or a fact that is no longer true is not.
 | `instruments` | It says it instruments a package that does not exist |
 | `links` | The `docs` link, or the repository path a GitHub or Go id points at, does not resolve |
 
-- **Per record:** a check fails for one record, which is one file. That record
-  is marked, hidden and later removed by deleting the file; other records on
-  the same entry stay. An entry disappears from the site only when no record
+- **Per record:** a check fails for one record. That record is marked, hidden
+  and later removed by taking its lines out of its file; other records on the
+  same entry stay. An entry disappears from the site only when no record
   in it is left.
-- **On a pull request:** all checks run, and a new finding in a changed file
-  blocks the merge with the reason. Findings the tracking issue already lists
+- **On a pull request:** all checks run, and a new finding in a record that is
+  new, or written differently than on the base branch, blocks the merge with
+  the reason. Findings the tracking issue already lists
   do not.
 - **Weekly:** all checks run on every hand-written record. A failing record is
   marked: it is hidden from the site and listed in one tracking issue with the

@@ -1,0 +1,6 @@
+# Dart and Flutter packages, named as on pub.dev.
+# One record per package, in alphabetical order. A name with nothing after it has nothing to
+# add: the package instruments itself, or its registry says what it instruments.
+
+dartastic_opentelemetry: { instruments: language:dart }
+opentelemetry_wk: { instruments: language:dart }

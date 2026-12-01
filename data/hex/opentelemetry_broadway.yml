@@ -1,2 +1,0 @@
-instruments: hex:broadway
-repo: https://github.com/open-telemetry/opentelemetry-erlang-contrib/tree/main/instrumentation/opentelemetry_broadway

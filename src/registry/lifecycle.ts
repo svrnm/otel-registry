@@ -7,8 +7,11 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Check, Finding } from './checks.ts';
+import { nameOf, parseId, typeOf } from './ids.ts';
+import type { Id } from './ids.ts';
+import { removeRecords } from './records.ts';
 
-export type Marks = Record<string, { since: string; check: Check; reason: string }>; // key: the record's file
+export type Marks = Record<string, { since: string; check: Check; reason: string }>; // key: the record's id
 
 export const REMOVE_AFTER_DAYS = 30;
 const ISSUE_TITLE = 'Marked records';
@@ -22,14 +25,14 @@ const addDays = (date: string, days: number) => new Date(Date.parse(`${date}T00:
 
 /**
  * A finding already marked keeps its date; a new one is marked today; a mark with no finding is dropped.
- * `unknown` lists, per file, the checks that got no answer this run. A mark whose own check is
+ * `unknown` lists, per record, the checks that got no answer this run. A mark whose own check is
  * among them is carried over untouched, so a throttled or timed-out request does not clear it or
  * restart its clock. A mark whose check did get an answer and found nothing is dropped.
  */
 export function updateMarks(prev: Marks, findings: Finding[], today: string, unknown: Record<string, Check[]> = {}): Marks {
   const next: Marks = {};
   for (const f of findings) {
-    const key = f.file;
+    const key = f.id;
     next[key] = { since: prev[key]?.since ?? today, check: f.check, reason: f.reason };
   }
   for (const [key, checks] of Object.entries(unknown)) {
@@ -58,7 +61,7 @@ export function dueForRemoval(marks: Marks, today: string, days = REMOVE_AFTER_D
 }
 
 export function parseIssue(body: string): Marks {
-  // The last one: the marks are written at the end, after a table that repeats file names.
+  // The last one: the marks are written at the end, after a table that repeats the ids.
   const start = body.lastIndexOf(OPEN);
   if (start < 0) return {};
   const end = body.indexOf(CLOSE, start);
@@ -72,7 +75,7 @@ export function parseIssue(body: string): Marks {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
   const marks: Marks = {};
   for (const [key, m] of Object.entries(raw as Record<string, any>)) {
-    const wellFormed = /^.+\.ya?ml$/.test(key) && m && typeof m === 'object' && /^\d{4}-\d{2}-\d{2}$/.test(m.since) && !Number.isNaN(Date.parse(m.since)) && CHECKS.includes(m.check) && typeof m.reason === 'string';
+    const wellFormed = !!parseId(key) && m && typeof m === 'object' && /^\d{4}-\d{2}-\d{2}$/.test(m.since) && !Number.isNaN(Date.parse(m.since)) && CHECKS.includes(m.check) && typeof m.reason === 'string';
     if (wellFormed) marks[key] = { since: m.since, check: m.check, reason: m.reason };
   }
   return marks;
@@ -85,7 +88,7 @@ export function renderIssue(marks: Marks, today: string): string {
     return `| \`${k}\` | ${m.check} | ${m.reason.replace(/\|/g, '\\|')} | ${m.since} | ${addDays(m.since, REMOVE_AFTER_DAYS)} |`;
   });
   const table = keys.length
-    ? ['| File | Check | Reason | Marked since | Removed from |', '|---|---|---|---|---|', ...rows].join('\n')
+    ? ['| Record | Check | Reason | Marked since | Removed from |', '|---|---|---|---|---|', ...rows].join('\n')
     : 'No records are marked.';
   return [
     `Records that failed a correctness check. They are hidden from the site. Fix the cause and the mark clears on the next scan; otherwise the record is proposed for removal ${REMOVE_AFTER_DAYS} days after it was first marked.`,
@@ -125,8 +128,11 @@ function main() {
   const due = dueForRemoval(marks, today, days);
   const base = git('rev-parse', '--abbrev-ref', 'HEAD');
   git('checkout', '-B', BRANCH);
-  // A record is a file: removing it is deleting the file.
-  for (const file of due) if (existsSync(join(dataDir, file))) rmSync(join(dataDir, file));
+  // A record is a key in the file of its ecosystem: removing it is taking its lines out.
+  for (const [type, ids] of Map.groupBy(due as Id[], typeOf)) {
+    const file = join(dataDir, `${type}.yml`);
+    if (existsSync(file)) writeFileSync(file, removeRecords(readFileSync(file, 'utf8'), ids.map(nameOf)));
+  }
   const ours = pickPr(JSON.parse(gh('pr', 'list', '--head', BRANCH, '--state', 'open', '--json', 'number,isCrossRepository')) as { number: number; isCrossRepository?: boolean }[]);
   const open = ours ? [ours] : [];
   if (!git('status', '--porcelain', '--', dataDir)) {

@@ -22,65 +22,71 @@ The background and the decisions are in [docs/design.md](docs/design.md).
 Everything is identified the way its own ecosystem identifies it: `<type>:<name>`,
 for example `npm:@nestjs/core`, `gem:rails` or `maven:redis.clients:jedis`.
 
-A record is one file, and **its path is its id**: `data/<type>/<name>.yml`.
-So a package cannot be listed twice. The file says which package it
-instruments:
+There is one file per ecosystem, `data/<type>.yml`, and a record is one entry in
+it: the package's name, then what it instruments. **The file and the name are
+the id**, so a package cannot be listed twice.
 
 ```yaml
-# data/npm/nestjs-otel.yml
-instruments: npm:@nestjs/core
+# data/npm.yml
+nestjs-otel: { instruments: npm:@nestjs/core }
 ```
 
 Everything that instruments the same package ends up in one entry.
 
 **Leave `instruments` out when the registry already says it.** Python
-instrumentation packages declare what they instrument on PyPI, so their file is
-empty or just a comment:
+instrumentation packages declare what they instrument on PyPI, so their record
+is the name and nothing else:
 
 ```yaml
-# data/pypi/openinference-instrumentation-openai.yml
-# PyPI says what this instruments: pypi:openai
+# data/pypi.yml
+openinference-instrumentation-openai:
 ```
 
-**Native support** is a file with no `instruments`: the package emits telemetry
-itself.
+**Native support** is a record with no `instruments`: the package emits
+telemetry itself.
 
 ```yaml
-# data/nuget/MassTransit.yml
-docs: https://masstransit.io/documentation/configuration/observability
+# data/nuget.yml
+MassTransit: { docs: https://masstransit.io/documentation/configuration/observability }
 ```
 
 **An application** lives on GitHub, not in a package registry, so that is its
 type. A closed product has no ecosystem and is the one thing that needs a name:
 
 ```yaml
-# data/github/kubernetes/kubernetes.yml
-docs: https://kubernetes.io/docs/concepts/cluster-administration/system-traces/
+# data/github.yml
+kubernetes/kubernetes:
+  docs: https://kubernetes.io/docs/concepts/cluster-administration/system-traces/
 ```
 
 ```yaml
-# data/web/claude-code.yml
-name: Claude Code
-docs: https://code.claude.com/docs/en/monitoring-usage
+# data/web.yml
+claude-code:
+  name: Claude Code
+  docs: https://code.claude.com/docs/en/monitoring-usage
 ```
+
+Fields on one line in `{ }` and fields indented under the name mean the same.
+Keep each file in alphabetical order, so that two pull requests rarely touch the
+same lines.
 
 ### Types
 
-| Type | Lives in | Example path |
+| Type | Lives in | A name in `data/<type>.yml` |
 |---|---|---|
-| `npm` | npm | `data/npm/@fastify/otel.yml` |
-| `pypi` | PyPI | `data/pypi/openinference-instrumentation-openai.yml` |
-| `gem` | RubyGems | `data/gem/opentelemetry-instrumentation-sidekiq.yml` |
-| `nuget` | NuGet | `data/nuget/MassTransit.yml` |
-| `maven` | Maven Central, as `<group>/<artifact>` | `data/maven/io.grpc/grpc-opentelemetry.yml` |
-| `go` | Go modules | `data/go/github.com/XSAM/otelsql.yml` |
-| `crates` | crates.io | `data/crates/axum-tracing-opentelemetry.yml` |
-| `hex` | Hex | `data/hex/opentelemetry_phoenix.yml` |
-| `packagist` | Packagist | `data/packagist/open-telemetry/opentelemetry-auto-laravel.yml` |
-| `cpan` | CPAN, by distribution name | `data/cpan/Plack-Middleware-OpenTelemetry.yml` |
-| `pub` | pub.dev | `data/pub/dartastic_opentelemetry.yml` |
-| `github` | GitHub, only for things in none of the registries above: an application, a plugin, a C++ or Swift library | `data/github/kubernetes/kubernetes.yml` |
-| `web` | Nowhere: a closed product | `data/web/claude-code.yml` |
+| `npm` | npm | `"@fastify/otel"` (a scoped name needs the quotes) |
+| `pypi` | PyPI | `openinference-instrumentation-openai` |
+| `gem` | RubyGems | `opentelemetry-instrumentation-sidekiq` |
+| `nuget` | NuGet | `MassTransit` |
+| `maven` | Maven Central, as `<group>:<artifact>` | `io.grpc:grpc-opentelemetry` |
+| `go` | Go modules | `github.com/XSAM/otelsql` |
+| `crates` | crates.io | `axum-tracing-opentelemetry` |
+| `hex` | Hex | `opentelemetry_phoenix` |
+| `packagist` | Packagist | `open-telemetry/opentelemetry-auto-laravel` |
+| `cpan` | CPAN, by distribution name | `Plack-Middleware-OpenTelemetry` |
+| `pub` | pub.dev | `dartastic_opentelemetry` |
+| `github` | GitHub, only for things in none of the registries above: an application, a plugin, a C++ or Swift library | `kubernetes/kubernetes` |
+| `web` | Nowhere: a closed product | `claude-code` |
 | `language` | A programming language. Only ever what a record instruments | none: see below |
 
 ### Languages without an official implementation
@@ -90,8 +96,8 @@ such as Perl or OCaml, is a record like any other. What it instruments is the
 language:
 
 ```yaml
-# data/github/jjatria/perl-opentelemetry.yml
-instruments: language:perl
+# data/cpan.yml
+OpenTelemetry: { instruments: language:perl }
 ```
 
 Official implementations are not listed; they are in the
@@ -103,7 +109,7 @@ Official implementations are not listed; they are in the
 |---|---|
 | `instruments` | The id of what this instruments. Leave out for native support, and where the registry declares it |
 | `docs` | Optional. Expected for native support and applications |
-| `name` | Only under `data/web/` |
+| `name` | Only in `data/web.yml` |
 | `tier`, `license`, `repo` | Overrides, only when what is inferred is wrong |
 
 Nothing else is written. When the site is built, the package registry says
@@ -121,7 +127,7 @@ status. There are no titles or descriptions.
    project can publish under.
 4. **third-party**: everything else.
 
-The pull-request check prints how each changed file was read, for example
+The pull-request check prints how each changed record was read, for example
 `instruments npm:@nestjs/core (written), tier third-party`, so a wrong reading
 is visible before merging.
 
@@ -153,15 +159,15 @@ Checks are about correctness, not activity. A record fails when:
 Existence is checked by asking each registry for the package metadata, never by
 installing anything.
 
-- **Pull requests:** a new finding in a changed file blocks the merge.
-  Findings the tracking issue already lists do not.
+- **Pull requests:** a new finding in a record the pull request adds or edits
+  blocks the merge. Findings the tracking issue already lists do not.
 - **Every build of the site** leaves out a record that fails a check at that
   moment.
 - **Weekly scan:** a failing record is *marked*: listed in the issue "Marked
   records" with the reason and the date it first failed.
 - **Follow up:** fix the record, or the cause. The mark clears on the next scan
   that can answer the check it failed.
-- **Removal:** one standing pull request deletes the files that have been
+- **Removal:** one standing pull request takes out the records that have been
   marked for 30 days. A maintainer rescans (run the *Scan* workflow by hand)
   and merges it.
 - A network or API error never marks anything.

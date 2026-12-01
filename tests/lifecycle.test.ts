@@ -3,46 +3,47 @@ import assert from 'node:assert/strict';
 import { dueForRemoval, parseIssue, renderIssue, updateMarks } from '../src/registry/lifecycle.ts';
 import type { Marks } from '../src/registry/lifecycle.ts';
 import type { Finding } from '../src/registry/checks.ts';
+import type { Id } from '../src/registry/ids.ts';
 
-const finding = (file: string, over: Partial<Finding> = {}): Finding => ({ file, check: 'abandoned', reason: 'repository a/b is archived', ...over });
+const finding = (id: Id, over: Partial<Finding> = {}): Finding => ({ id, check: 'abandoned', reason: 'repository a/b is archived', ...over });
 
 test('new finding is marked today', () => {
-  assert.deepEqual(updateMarks({}, [finding('npm/x.yml')], '2026-11-27'), {
-    'npm/x.yml': { since: '2026-11-27', check: 'abandoned', reason: 'repository a/b is archived' },
+  assert.deepEqual(updateMarks({}, [finding('npm:x')], '2026-11-27'), {
+    'npm:x': { since: '2026-11-27', check: 'abandoned', reason: 'repository a/b is archived' },
   });
 });
 
 test('existing mark keeps its date and takes the current reason', () => {
-  const prev: Marks = { 'npm/x.yml': { since: '2026-11-01', check: 'links', reason: 'old' } };
-  assert.deepEqual(updateMarks(prev, [finding('npm/x.yml')], '2026-11-27')['npm/x.yml'], {
+  const prev: Marks = { 'npm:x': { since: '2026-11-01', check: 'links', reason: 'old' } };
+  assert.deepEqual(updateMarks(prev, [finding('npm:x')], '2026-11-27')['npm:x'], {
     since: '2026-11-01', check: 'abandoned', reason: 'repository a/b is archived',
   });
 });
 
 test('cleared finding is unmarked', () => {
-  const prev: Marks = { 'npm/x.yml': { since: '2026-11-01', check: 'links', reason: 'old' } };
+  const prev: Marks = { 'npm:x': { since: '2026-11-01', check: 'links', reason: 'old' } };
   assert.deepEqual(updateMarks(prev, [], '2026-11-27'), {});
 });
 
 test('due after 30 days, not after 29', () => {
-  const m: Marks = { 'a.yml': { since: '2026-10-28', check: 'repo', reason: '' } };
-  assert.deepEqual(dueForRemoval(m, '2026-11-27'), ['a.yml']);
+  const m: Marks = { 'npm:a': { since: '2026-10-28', check: 'repo', reason: '' } };
+  assert.deepEqual(dueForRemoval(m, '2026-11-27'), ['npm:a']);
   assert.deepEqual(dueForRemoval(m, '2026-11-26'), []);
 });
 
 test('dueForRemoval takes a custom threshold', () => {
-  const m: Marks = { 'a.yml': { since: '2026-11-20', check: 'repo', reason: '' } };
-  assert.deepEqual(dueForRemoval(m, '2026-11-27', 7), ['a.yml']);
+  const m: Marks = { 'npm:a': { since: '2026-11-20', check: 'repo', reason: '' } };
+  assert.deepEqual(dueForRemoval(m, '2026-11-27', 7), ['npm:a']);
 });
 
 test('renderIssue then parseIssue round-trips, even with --> in a reason', () => {
   const marks: Marks = {
-    'npm/x.yml': { since: '2026-11-01', check: 'links', reason: 'docs link does not resolve: https://x.example/a-->b' },
-    'github/a/y.yml': { since: '2026-11-20', check: 'abandoned', reason: 'repository a/b is archived' },
+    'npm:x': { since: '2026-11-01', check: 'links', reason: 'docs link does not resolve: https://x.example/a-->b' },
+    'github:a/y': { since: '2026-11-20', check: 'abandoned', reason: 'repository a/b is archived' },
   };
   const body = renderIssue(marks, '2026-11-27');
   assert.deepEqual(parseIssue(body), marks);
-  assert.match(body, /npm\/x\.yml/);
+  assert.match(body, /npm:x/);
   assert.match(body, /2026-12-01/); // removal date: 30 days after 2026-11-01
 });
 
@@ -57,11 +58,11 @@ test('renderIssue with no marks says so', () => {
 
 test('a mark whose option could not be checked this run keeps its date', () => {
   const prev: Marks = {
-    'npm/x.yml': { since: '2026-11-01', check: 'links', reason: 'repo link does not resolve' },
-    'npm/y.yml': { since: '2026-11-02', check: 'links', reason: 'gone' },
+    'npm:x': { since: '2026-11-01', check: 'links', reason: 'repo link does not resolve' },
+    'npm:y': { since: '2026-11-02', check: 'links', reason: 'gone' },
   };
-  const next = updateMarks(prev, [], '2026-11-27', { 'npm/x.yml': [prev['npm/x.yml'].check], 'npm/never-marked.yml': ['links'] });
-  assert.deepEqual(next, { 'npm/x.yml': prev['npm/x.yml'] });
+  const next = updateMarks(prev, [], '2026-11-27', { 'npm:x': [prev['npm:x'].check], 'npm:never-marked': ['links'] });
+  assert.deepEqual(next, { 'npm:x': prev['npm:x'] });
 });
 
 test('parseIssue ignores anything that is not a well-formed mark', () => {
@@ -70,13 +71,13 @@ test('parseIssue ignores anything that is not a well-formed mark', () => {
   assert.deepEqual(parseIssue(body('[1,2]')), {});
   assert.deepEqual(
     parseIssue(body(JSON.stringify({
-      'a.yml': { since: 'soon', check: 'repo', reason: 'x' },
-      'b.yml': { since: '2026-11-01', check: 'repo', reason: 'x' },
-      'c.yml': 'nope',
-      'd.yml': { since: '2026-11-01', check: 'made-up', reason: 'x' },
-      'e.txt': { since: '2026-11-01', check: 'repo', reason: 'x' },
+      'npm:a': { since: 'soon', check: 'repo', reason: 'x' },
+      'npm:b': { since: '2026-11-01', check: 'repo', reason: 'x' },
+      'npm:c': 'nope',
+      'npm:d': { since: '2026-11-01', check: 'made-up', reason: 'x' },
+      'npm/e.yml': { since: '2026-11-01', check: 'repo', reason: 'x' },
     }))),
-    { 'b.yml': { since: '2026-11-01', check: 'repo', reason: 'x' } },
+    { 'npm:b': { since: '2026-11-01', check: 'repo', reason: 'x' } },
   );
 });
 
@@ -107,14 +108,14 @@ test('removal threshold comes from the environment and defaults to 30', async ()
 
 test('a mark clears once its own check has an answer, whatever else could not be checked', () => {
   // A closed product has no registry and often no repository: those checks never have an answer.
-  const prev: Marks = { 'web/claude-code.yml': { since: '2026-11-02', check: 'links', reason: 'docs link does not resolve' } };
-  assert.deepEqual(updateMarks(prev, [], '2026-11-09', { 'web/claude-code.yml': ['abandoned', 'repo', 'licence'] }), {});
+  const prev: Marks = { 'web:claude-code': { since: '2026-11-02', check: 'links', reason: 'docs link does not resolve' } };
+  assert.deepEqual(updateMarks(prev, [], '2026-11-09', { 'web:claude-code': ['abandoned', 'repo', 'licence'] }), {});
   // While the link itself cannot be reached, the mark stays as it was.
-  assert.deepEqual(updateMarks(prev, [], '2026-11-09', { 'web/claude-code.yml': ['links'] }), prev);
+  assert.deepEqual(updateMarks(prev, [], '2026-11-09', { 'web:claude-code': ['links'] }), prev);
 });
 
 test('parseIssue reads the marks from the end of the body, where they are written', () => {
-  const marks: Marks = { 'npm/x.yml': { since: '2026-11-01', check: 'links', reason: 'gone' } };
-  const body = `| \`npm/<!-- marks.yml\` | links | x |\n\n${renderIssue(marks, '2026-11-27').split('\n').slice(-3).join('\n')}`;
+  const marks: Marks = { 'npm:x': { since: '2026-11-01', check: 'links', reason: 'gone' } };
+  const body = `| \`npm:<!-- marks\` | links | x |\n\n${renderIssue(marks, '2026-11-27').split('\n').slice(-3).join('\n')}`;
   assert.deepEqual(parseIssue(body), marks);
 });

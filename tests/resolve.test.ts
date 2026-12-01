@@ -7,7 +7,7 @@ import type { Lookup, PackageInfo } from '../src/registry/registries.ts';
 import type { Facts } from '../src/registry/facts.ts';
 import type { Id } from '../src/registry/ids.ts';
 
-const rec = (id: Id, over: Partial<FileRecord> = {}): FileRecord => ({ file: `${id.replace(':', '/')}.yml`, id, ...over });
+const rec = (id: Id, over: Partial<FileRecord> = {}): FileRecord => ({ id, ...over });
 const lookup = (o: Record<string, PackageInfo | 'unknown'>): Lookup => new Map(Object.entries(o) as [Id, PackageInfo][]);
 const pkg = (repo?: string, over: Partial<PackageInfo> = {}): PackageInfo => ({ exists: true, ...(repo ? { repo: `https://github.com/${repo}` } : {}), ...over });
 const noFacts: Facts = new Map();
@@ -51,7 +51,7 @@ test('repo and licence: from the registry, else from the id, else from GitHub; a
 test('Explorer records are OpenTelemetry-tier and keep the repo the Explorer gives', () => {
   const ex: ExplorerRecord[] = [{ id: 'npm:@opentelemetry/instrumentation-express', instruments: 'npm:express', repo: 'https://github.com/open-telemetry/opentelemetry-js-contrib/tree/main/packages/instrumentation-express' }, { id: 'javaagent:jdbc', repo: 'https://github.com/open-telemetry/opentelemetry-java-instrumentation/tree/main/instrumentation/jdbc' }];
   const r = resolve([], ex, lookup({}), noFacts);
-  assert.deepEqual(r.map((x) => [x.id, x.instruments, x.tier, x.how, x.file]), [
+  assert.deepEqual(r.map((x) => [x.id, x.instruments, x.tier, x.how, x.written]), [
     ['javaagent:jdbc', 'javaagent:jdbc', 'otel', 'itself', undefined],
     ['npm:@opentelemetry/instrumentation-express', 'npm:express', 'otel', 'explorer', undefined],
   ]);

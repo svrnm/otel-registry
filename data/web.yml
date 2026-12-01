@@ -1,0 +1,30 @@
+# Closed products with no public repository, under a short name of our choosing. Each needs "name" and "docs".
+# One record per product, in alphabetical order.
+
+apicontext:
+  name: APIContext
+  docs: https://docs.apimetrics.io/docs/export-with-opentelemetry
+cisco-nso:
+  name: Cisco Network Services Orchestrator (NSO)
+  docs: https://developer.cisco.com/docs/nso/observability-exporter/
+claude-code:
+  name: Claude Code
+  docs: https://code.claude.com/docs/en/monitoring-usage
+geminicli:
+  name: Google Gemini CLI
+  docs: https://geminicli.com/docs/cli/telemetry/#opentelemetry-integration
+heroku:
+  name: Heroku
+  docs: https://devcenter.heroku.com/articles/opentelemetry-concepts-and-heroku
+kong-mesh:
+  name: Kong Mesh
+  docs: https://docs.konghq.com/mesh/latest/guides/otel-metrics/
+mysql-enterprise-server:
+  name: MySQL Enterprise Server
+  docs: https://dev.mysql.com/doc/refman/9.2/en/telemetry-trace.html
+thousandeyes:
+  name: ThousandEyes
+  docs: https://docs.thousandeyes.com/product-documentation/integration-guides/opentelemetry/
+traefik-hub-api-management:
+  name: Traefik Hub API Management
+  docs: https://doc.traefik.io/traefik-hub/operations/metrics

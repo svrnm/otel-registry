@@ -44,11 +44,11 @@ const compare = (a: string, b: string) => a.localeCompare(b, 'en', { sensitivity
 const sortKey = (e: RegistryEntry) => e.name ?? nameOf(e.instruments).replace(/^@/, '');
 
 export function buildRegistry(items: Instrumentation[], lookup: Lookup, cncf: Map<string, CncfLevel>, findings: Finding[], facts: Facts = new Map(), more: Lookup = new Map()): RegistryEntry[] {
-  const hidden = new Set(findings.map((f) => f.file));
+  const hidden = new Set(findings.map((f) => f.id));
   const entries = new Map<Id, RegistryEntry>();
 
   for (const i of items) {
-    if (i.file && hidden.has(i.file)) continue;
+    if (i.written && hidden.has(i.id)) continue;
     let e = entries.get(i.instruments);
     if (!e) {
       const key = repoKey(repoOf(lookup, i.instruments));

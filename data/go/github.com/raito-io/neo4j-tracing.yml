@@ -1,2 +1,0 @@
-instruments: go:github.com/neo4j/neo4j-go-driver
-license: Apache-2.0

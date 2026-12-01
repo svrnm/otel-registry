@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { idFromPath, languageOf, nameOf, pageOf, parseId, repoFromId, typeOf } from '../src/registry/ids.ts';
+import { languageOf, nameOf, pageOf, parseId, repoFromId, typeOf } from '../src/registry/ids.ts';
 
 test('an id is a type and a name; unknown types and malformed ids are rejected', () => {
   assert.deepEqual(parseId('npm:@nestjs/core'), { type: 'npm', name: '@nestjs/core' });
@@ -10,17 +10,6 @@ test('an id is a type and a name; unknown types and malformed ids are rejected',
   assert.equal(parseId('express'), undefined);
   assert.equal(typeOf('gem:rails'), 'gem');
   assert.equal(nameOf('gem:rails'), 'rails');
-});
-
-test('the path of a file is its id', () => {
-  assert.equal(idFromPath('npm/nestjs-otel.yml'), 'npm:nestjs-otel');
-  assert.equal(idFromPath('npm/@fastify/otel.yml'), 'npm:@fastify/otel');
-  assert.equal(idFromPath('go/github.com/XSAM/otelsql.yml'), 'go:github.com/XSAM/otelsql');
-  assert.equal(idFromPath('maven/co.elastic.clients/elasticsearch-java.yml'), 'maven:co.elastic.clients:elasticsearch-java');
-  assert.equal(idFromPath('github/kubernetes/kubernetes.yml'), 'github:kubernetes/kubernetes');
-  assert.equal(idFromPath('web/claude-code.yml'), 'web:claude-code');
-  assert.equal(idFromPath('bower/jquery.yml'), undefined);
-  assert.equal(idFromPath('npm.yml'), undefined);
 });
 
 test('the language follows from the type; GitHub and the web have none', () => {
@@ -46,10 +35,7 @@ test('every type but web has a page for its ids', () => {
 });
 
 test('CPAN and pub.dev are types too: a distribution is Perl, a pub package is Dart', async () => {
-  const { idFromPath } = await import('../src/registry/ids.ts');
   assert.deepEqual(parseId('cpan:Plack-Middleware-OpenTelemetry'), { type: 'cpan', name: 'Plack-Middleware-OpenTelemetry' });
-  assert.equal(idFromPath('cpan/Plack-Middleware-OpenTelemetry.yml'), 'cpan:Plack-Middleware-OpenTelemetry');
-  assert.equal(idFromPath('pub/dartastic_opentelemetry.yml'), 'pub:dartastic_opentelemetry');
   assert.deepEqual([languageOf('cpan:Plack'), languageOf('pub:opentelemetry_wk')], ['perl', 'dart']);
   assert.equal(pageOf('cpan:Plack'), 'https://metacpan.org/dist/Plack');
   assert.equal(pageOf('pub:opentelemetry_wk'), 'https://pub.dev/packages/opentelemetry_wk');
@@ -80,6 +66,4 @@ test('a language is an id too, for what implements OpenTelemetry in it', async (
 test('a Maven id needs a group and an artifact', () => {
   assert.equal(parseId('maven:foo'), undefined);
   assert.equal(parseId('maven:io.grpc:'), undefined);
-  assert.equal(idFromPath('maven/foo.yml'), undefined);
-  assert.equal(idFromPath('maven/io.grpc/grpc-core.yml'), 'maven:io.grpc:grpc-core');
 });

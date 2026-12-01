@@ -3,10 +3,10 @@
 //
 //   node src/registry/build.ts [--data data] [--explorer <ecosystem-registry dir>]
 //        [--out public/registry.json] [--report report.json]
-//        [--baseline <tracking issue body>] [--changed <file>...]
+//        [--baseline <tracking issue body>] [--base <data dir of the base branch>]
 //
-// Exit codes: 0 ok; 1 invalid files or an unreachable source; 2 a --changed file has a finding
-// that the tracking issue (--baseline) does not already list.
+// Exit codes: 0 ok; 1 invalid records or an unreachable source; 2 a record that differs from
+// --base has a finding that the tracking issue (--baseline) does not already list.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -24,15 +24,14 @@ import { parseIssue } from './lifecycle.ts';
 import { languageOf } from './ids.ts';
 import type { Id } from './ids.ts';
 
-const { values, positionals } = parseArgs({
-  allowPositionals: true,
+const { values } = parseArgs({
   options: {
     data: { type: 'string', default: 'data' },
     explorer: { type: 'string' },
     out: { type: 'string', default: 'public/registry.json' },
     report: { type: 'string', default: 'report.json' },
     baseline: { type: 'string' },
-    changed: { type: 'boolean', default: false },
+    base: { type: 'string' },
   },
 });
 const token = process.env.GITHUB_TOKEN || undefined;
@@ -86,32 +85,39 @@ try {
   // A repository that moved still answers under its old name; say so, so the record can be updated.
   const moved = items.flatMap((i) => {
     const fact = facts.get(repoKey(i.repo) ?? '');
-    return i.file && fact && fact !== 'unknown' && fact.movedTo ? [{ file: i.file, from: repoKey(i.repo)!, to: fact.movedTo }] : [];
+    return i.written && fact && fact !== 'unknown' && fact.movedTo ? [{ id: i.id, from: repoKey(i.repo)!, to: fact.movedTo }] : [];
   });
   // Explorer items that do not say what they instrument; each shows as its own entry until mapped in data/explorer.yml.
   const unmapped = explorer.filter((e) => !e.instruments).map((e) => e.id);
   // How each hand-written record was read, so a wrong reading is visible in a pull request.
-  const readings = items.filter((i) => i.file).map((i) => ({ file: i.file!, instruments: i.instruments, how: i.how, tier: i.tier }));
+  const readings = items.filter((i) => i.written).map((i) => ({ id: i.id, instruments: i.instruments, how: i.how, tier: i.tier }));
 
   write(values.out, registry);
   write(values.report, { generatedAt: new Date().toISOString(), tokenUsed: !!token, findings, unknown: unknownChecks(items, lookup, facts, links), moved, unmapped, readings });
 
-  for (const f of findings) console.log(`marked  ${f.file}  ${f.check}: ${f.reason}`);
-  for (const m of moved) console.log(`moved   ${m.file}  ${m.from} is now ${m.to}`);
+  for (const f of findings) console.log(`marked  ${f.id}  ${f.check}: ${f.reason}`);
+  for (const m of moved) console.log(`moved   ${m.id}  ${m.from} is now ${m.to}`);
   const options = registry.reduce((n, e) => n + e.options.length, 0);
   console.log(`${registry.length} entries, ${options} instrumentations, ${findings.length} marked, ${unmapped.length} Explorer items that do not say what they instrument${token ? '' : ' (no GITHUB_TOKEN: repositories were not checked)'}`);
 
-  if (values.changed) {
-    const isChanged = (file: string) => positionals.some((p) => p === file || p.endsWith(`/${file}`));
-    for (const r of readings.filter((r) => isChanged(r.file))) {
-      console.log(`read    ${r.file}  ${r.how === 'itself' ? 'native support: instruments itself' : `instruments ${r.instruments} (${r.how})`}, tier ${r.tier}`);
+  if (values.base) {
+    // What a pull request changes: the records that are new, or written differently than on its base branch.
+    let before = new Map<Id, string>();
+    try {
+      before = new Map(loadRecords(values.base).map((r) => [r.id, JSON.stringify(r)]));
+    } catch {
+      console.log(`The records in ${values.base} could not be read, so every record counts as changed.`);
     }
-    // Editing a file must not be blocked by a finding that is already marked and tracked.
+    const changed = new Set(files.filter((r) => before.get(r.id) !== JSON.stringify(r)).map((r) => r.id));
+    for (const r of readings.filter((r) => changed.has(r.id))) {
+      console.log(`read    ${r.id}  ${r.how === 'itself' ? 'native support: instruments itself' : `instruments ${r.instruments} (${r.how})`}, tier ${r.tier}`);
+    }
+    // Editing a record must not be blocked by a finding that is already marked and tracked.
     const marks = values.baseline && existsSync(values.baseline) ? parseIssue(readFileSync(values.baseline, 'utf8')) : {};
-    const tracked = new Set(Object.entries(marks).map(([file, m]) => `${file}|${m.reason}`));
-    const hit = findings.filter((f) => !tracked.has(`${f.file}|${f.reason}`) && isChanged(f.file));
+    const tracked = new Set(Object.entries(marks).map(([id, m]) => `${id}|${m.reason}`));
+    const hit = findings.filter((f) => !tracked.has(`${f.id}|${f.reason}`) && changed.has(f.id));
     if (hit.length) {
-      console.error(`${hit.length} new finding(s) in changed files: ${[...new Set(hit.map((f) => f.file))].join(', ')}`);
+      console.error(`${hit.length} new finding(s) in changed records: ${hit.map((f) => f.id).join(', ')}`);
       process.exit(2);
     }
   }

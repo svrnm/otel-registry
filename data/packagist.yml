@@ -1,0 +1,37 @@
+# PHP packages, as <vendor>/<package> on packagist.org.
+# One record per package, in alphabetical order. A name with nothing after it has nothing to
+# add: the package instruments itself, or its registry says what it instruments.
+
+cmelius/opentelemetry-auto-twig: { instruments: packagist:twig/twig }
+eerzho/opentelemetry-auto-class: { tier: third-party }
+open-telemetry/opentelemetry-auto-aws-sdk: { instruments: packagist:aws/aws-sdk-php }
+open-telemetry/opentelemetry-auto-cakephp: { instruments: packagist:cakephp/cakephp }
+open-telemetry/opentelemetry-auto-codeigniter: { instruments: packagist:codeigniter4/framework }
+open-telemetry/opentelemetry-auto-curl:
+open-telemetry/opentelemetry-auto-doctrine: { instruments: packagist:doctrine/dbal }
+open-telemetry/opentelemetry-auto-ext-amqp:
+open-telemetry/opentelemetry-auto-ext-rdkafka:
+open-telemetry/opentelemetry-auto-guzzle: { instruments: packagist:guzzlehttp/guzzle }
+open-telemetry/opentelemetry-auto-http-async: { instruments: packagist:php-http/httplug }
+open-telemetry/opentelemetry-auto-io:
+open-telemetry/opentelemetry-auto-laravel: { instruments: packagist:laravel/framework }
+open-telemetry/opentelemetry-auto-magento2: { instruments: github:magento/magento2 }
+open-telemetry/opentelemetry-auto-mongodb: { instruments: packagist:mongodb/mongodb }
+open-telemetry/opentelemetry-auto-mysqli:
+open-telemetry/opentelemetry-auto-openai-php: { instruments: packagist:openai-php/client }
+open-telemetry/opentelemetry-auto-pdo:
+open-telemetry/opentelemetry-auto-postgresql:
+open-telemetry/opentelemetry-auto-psr14: { instruments: packagist:psr/event-dispatcher }
+open-telemetry/opentelemetry-auto-psr15: { instruments: packagist:psr/http-server-middleware }
+open-telemetry/opentelemetry-auto-psr16: { instruments: packagist:psr/simple-cache }
+open-telemetry/opentelemetry-auto-psr18: { instruments: packagist:psr/http-client }
+open-telemetry/opentelemetry-auto-psr3: { instruments: packagist:psr/log }
+open-telemetry/opentelemetry-auto-psr6: { instruments: packagist:psr/cache }
+open-telemetry/opentelemetry-auto-reactphp: { instruments: packagist:react/http }
+open-telemetry/opentelemetry-auto-session:
+open-telemetry/opentelemetry-auto-slim: { instruments: packagist:slim/slim }
+open-telemetry/opentelemetry-auto-symfony: { instruments: packagist:symfony/symfony }
+open-telemetry/opentelemetry-auto-wordpress: { instruments: github:WordPress/WordPress }
+open-telemetry/opentelemetry-auto-yii: { instruments: packagist:yiisoft/yii2 }
+open-telemetry/opentelemetry-config-http:
+traceway/opentelemetry-symfony: { instruments: packagist:symfony/symfony }

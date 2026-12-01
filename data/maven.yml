@@ -1,0 +1,55 @@
+# Maven artifacts, as <group>:<artifact>.
+# One record per package, in alphabetical order. A name with nothing after it has nothing to
+# add: the package instruments itself, or its registry says what it instruments.
+
+co.elastic.clients:elasticsearch-java:
+  docs: https://www.elastic.co/docs/reference/elasticsearch/clients/java/setup/opentelemetry
+com.azure:azure-core-tracing-opentelemetry:
+  instruments: maven:com.azure:azure-core
+  tier: first-party
+io.grpc:grpc-opentelemetry:
+  instruments: maven:io.grpc:grpc-core
+  docs: https://grpc.io/docs/guides/opentelemetry-metrics/
+  tier: first-party
+io.micrometer:micrometer-tracing-bridge-otel:
+  instruments: maven:io.micrometer:micrometer-tracing
+io.opentelemetry:opentelemetry-opencensus-shim: { instruments: maven:io.opencensus:opencensus-api }
+io.opentelemetry.android.instrumentation:activity:
+io.opentelemetry.android.instrumentation:android-instrumentation:
+io.opentelemetry.android.instrumentation:android-log-library:
+io.opentelemetry.android.instrumentation:anr:
+io.opentelemetry.android.instrumentation:common-api:
+io.opentelemetry.android.instrumentation:compose-click:
+io.opentelemetry.android.instrumentation:compose-navigation:
+io.opentelemetry.android.instrumentation:crash:
+io.opentelemetry.android.instrumentation:fragment:
+io.opentelemetry.android.instrumentation:httpurlconnection-library:
+io.opentelemetry.android.instrumentation:network:
+io.opentelemetry.android.instrumentation:okhttp3-library:
+  instruments: maven:com.squareup.okhttp3:okhttp
+io.opentelemetry.android.instrumentation:okhttp3-websocket-library:
+  instruments: maven:com.squareup.okhttp3:okhttp
+io.opentelemetry.android.instrumentation:power-save-mode:
+io.opentelemetry.android.instrumentation:screen-orientation:
+io.opentelemetry.android.instrumentation:sessions:
+io.opentelemetry.android.instrumentation:slowrendering:
+io.opentelemetry.android.instrumentation:startup:
+io.opentelemetry.android.instrumentation:thermal:
+io.opentelemetry.android.instrumentation:view-click:
+io.opentelemetry.instrumentation:opentelemetry-instrumentation-annotations:
+io.opentelemetry.instrumentation:opentelemetry-jmx-metrics:
+io.quarkus:quarkus-opentelemetry:
+  instruments: maven:io.quarkus:quarkus-core
+  docs: https://quarkus.io/guides/opentelemetry
+  tier: first-party
+  # Its POM inherits where the source is from a parent, which the build does not follow.
+  repo: https://github.com/quarkusio/quarkus
+org.apache.dubbo:dubbo-spring-boot-tracing-otel-otlp-starter:
+  instruments: maven:org.apache.dubbo:dubbo
+  docs: https://cn.dubbo.apache.org/en/blog/2024/01/31/tracing-dubbo-with-opentelemetry/
+org.jdbi:jdbi3-opentelemetry:
+  instruments: maven:org.jdbi:jdbi3-core
+  docs: https://jdbi.org/#_opentelemetry_tracing
+  tier: first-party
+  # Its POM inherits where the source is from a parent, which the build does not follow.
+  repo: https://github.com/jdbi/jdbi

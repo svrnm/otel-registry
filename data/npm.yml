@@ -1,0 +1,41 @@
+# npm packages. A scoped name needs quotes: "@scope/name".
+# One record per package, in alphabetical order. A name with nothing after it has nothing to
+# add: the package instruments itself, or its registry says what it instruments.
+
+"@arizeai/openinference-instrumentation-langchain": { instruments: npm:langchain }
+"@arizeai/openinference-instrumentation-openai": { instruments: npm:openai }
+"@autotelic/fastify-opentelemetry": { instruments: npm:fastify }
+"@azure/opentelemetry-instrumentation-azure-sdk": { instruments: npm:@azure/core-tracing }
+"@cerbos/opentelemetry":
+  instruments: npm:@cerbos/core
+  docs: https://github.com/cerbos/cerbos-sdk-javascript/tree/main/packages/opentelemetry
+"@drazke/instrumentation-confluent-kafka-javascript":
+  instruments: npm:@confluentinc/kafka-javascript
+"@fastify/otel": { instruments: npm:fastify }
+"@jenniferplusplus/opentelemetry-instrumentation-bullmq": { instruments: npm:bullmq }
+"@jufab/opentelemetry-angular-interceptor": { instruments: npm:@angular/core }
+"@metinseylan/nestjs-opentelemetry":
+  instruments: npm:@nestjs/core
+  license: MIT
+"@opentelemetry/host-metrics":
+"@opentelemetry/instrumentation-fetch":
+"@opentelemetry/instrumentation-grpc": { instruments: npm:@grpc/grpc-js }
+"@opentelemetry/instrumentation-http":
+"@opentelemetry/instrumentation-xml-http-request":
+"@prisma/instrumentation": { instruments: npm:@prisma/client }
+"@sveltejs/kit": { docs: https://svelte.dev/docs/kit/observability }
+"@waitingliou/tsc-otel-instrumentation": { instruments: npm:typescript }
+"@wdalmut/opentelemetry-plugin-mongoose": { instruments: npm:mongoose }
+nestjs-otel: { instruments: npm:@nestjs/core }
+next: { docs: https://nextjs.org/docs/app/building-your-application/optimizing/open-telemetry }
+opentelemetry-instrumentation-elasticsearch: { instruments: npm:@elastic/elasticsearch }
+opentelemetry-instrumentation-kafkajs: { instruments: npm:kafkajs }
+opentelemetry-instrumentation-mssql:
+  instruments: npm:mssql
+  license: Apache-2.0
+opentelemetry-instrumentation-neo4j: { instruments: npm:neo4j-driver }
+opentelemetry-instrumentation-node-cache: { instruments: npm:node-cache }
+opentelemetry-instrumentation-remix: { instruments: npm:@remix-run/server-runtime }
+opentelemetry-instrumentation-rhea: { instruments: npm:rhea }
+opentelemetry-instrumentation-sequelize: { instruments: npm:sequelize }
+opentelemetry-instrumentation-typeorm: { instruments: npm:typeorm }

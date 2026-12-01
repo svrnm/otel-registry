@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -24,8 +24,7 @@ function build(data: string, extra: string[] = []) {
 function withDuplicate() {
   const dir = mkdtempSync(join(tmpdir(), 'data-'));
   cpSync(fx('data'), dir, { recursive: true });
-  mkdirSync(join(dir, 'npm/@opentelemetry'), { recursive: true });
-  writeFileSync(join(dir, 'npm/@opentelemetry/instrumentation-express.yml'), 'instruments: npm:express\n');
+  appendFileSync(join(dir, 'npm.yml'), '"@opentelemetry/instrumentation-express": { instruments: npm:express }\n');
   return dir;
 }
 
@@ -46,34 +45,55 @@ test('offline and without a token the build still produces the registry and repo
   assert.deepEqual(report.findings, []);
   assert.equal(report.unmapped.includes('nuget:OpenTelemetry.Instrumentation.AspNetCore'), true);
   assert.equal(report.unmapped.includes('nuget:OpenTelemetry.Instrumentation.Http'), false);
-  assert.deepEqual(report.readings.find((r: any) => r.file === 'npm/nestjs-otel.yml'), { file: 'npm/nestjs-otel.yml', instruments: 'npm:@nestjs/core', how: 'written', tier: 'third-party' });
+  assert.deepEqual(report.readings.find((r: any) => r.id === 'npm:nestjs-otel'), { id: 'npm:nestjs-otel', instruments: 'npm:@nestjs/core', how: 'written', tier: 'third-party' });
 });
 
-test('a record that repeats an Explorer item is reported; it fails the check only when its file changed', () => {
+const DUPLICATE = 'npm:@opentelemetry/instrumentation-express';
+
+test('a record that repeats an Explorer item is reported; it fails the check only when the pull request changed that record', () => {
   const data = withDuplicate();
-  const untouched = build(data, ['--changed', 'npm/nestjs-otel.yml']);
+  // The base branch already has it: reported, and nobody is blocked.
+  const untouched = build(data, ['--base', data]);
   assert.equal(untouched.status, 0, untouched.output);
-  assert.deepEqual(untouched.read('report.json').findings.map((f: any) => [f.file, f.check]), [['npm/@opentelemetry/instrumentation-express.yml', 'duplicate']]);
-  assert.match(untouched.output, /read\s+npm\/nestjs-otel\.yml\s+instruments npm:@nestjs\/core \(written\), tier third-party/);
-  const changed = build(data, ['--changed', 'data/npm/@opentelemetry/instrumentation-express.yml']);
+  assert.deepEqual(untouched.read('report.json').findings.map((f: any) => [f.id, f.check]), [[DUPLICATE, 'duplicate']]);
+  assert.doesNotMatch(untouched.output, /^read /m);
+  // The pull request adds it: only that record counts as changed, not the rest of its file.
+  const changed = build(data, ['--base', fx('data')]);
   assert.equal(changed.status, 2, changed.output);
-  assert.match(changed.output, /instrumentation-express\.yml/);
+  assert.match(changed.output, /read\s+npm:@opentelemetry\/instrumentation-express\s+instruments npm:express \(written\), tier otel/);
+  assert.doesNotMatch(changed.output, /read\s+npm:nestjs-otel/);
+  assert.match(changed.output, /1 new finding\(s\) in changed records: npm:@opentelemetry\/instrumentation-express/);
+});
+
+test('a record whose line was edited counts as changed, and is shown as it is now read', () => {
+  const data = mkdtempSync(join(tmpdir(), 'data-'));
+  cpSync(fx('data'), data, { recursive: true });
+  writeFileSync(join(data, 'npm.yml'), readFileSync(join(data, 'npm.yml'), 'utf8').replace('npm:@nestjs/core', 'npm:@nestjs/common'));
+  const b = build(data, ['--base', fx('data')]);
+  assert.equal(b.status, 0, b.output);
+  assert.deepEqual(b.output.match(/^read .*$/gm), ['read    npm:nestjs-otel  instruments npm:@nestjs/common (written), tier third-party']);
+});
+
+test('when the base branch cannot be read, every record counts as changed', () => {
+  const b = build(withDuplicate(), ['--base', join(tmpdir(), 'no-such-data-dir')]);
+  assert.equal(b.status, 2, b.output);
+  assert.match(b.output, /read\s+npm:nestjs-otel/);
 });
 
 test('a finding the tracking issue already lists does not fail the check; a new one still does', () => {
   const data = withDuplicate();
-  const file = 'npm/@opentelemetry/instrumentation-express.yml';
   const mark = { since: '2026-11-01', check: 'duplicate', reason: 'the Ecosystem Explorer already lists this package' };
   const dir = mkdtempSync(join(tmpdir(), 'baseline-'));
-  writeFileSync(join(dir, 'known.md'), `<!-- marks\n${JSON.stringify({ [file]: mark })}\n-->`);
-  writeFileSync(join(dir, 'other.md'), `<!-- marks\n${JSON.stringify({ 'npm/other.yml': mark })}\n-->`);
-  assert.equal(build(data, ['--baseline', join(dir, 'known.md'), '--changed', file]).status, 0);
-  assert.equal(build(data, ['--baseline', join(dir, 'other.md'), '--changed', file]).status, 2);
-  assert.equal(build(data, ['--baseline', join(dir, 'missing.md'), '--changed', file]).status, 2);
+  writeFileSync(join(dir, 'known.md'), `<!-- marks\n${JSON.stringify({ [DUPLICATE]: mark })}\n-->`);
+  writeFileSync(join(dir, 'other.md'), `<!-- marks\n${JSON.stringify({ 'npm:other': mark })}\n-->`);
+  const base = ['--base', fx('data')];
+  assert.equal(build(data, ['--baseline', join(dir, 'known.md'), ...base]).status, 0);
+  assert.equal(build(data, ['--baseline', join(dir, 'other.md'), ...base]).status, 2);
+  assert.equal(build(data, ['--baseline', join(dir, 'missing.md'), ...base]).status, 2);
 });
 
-test('build exits 1 on an invalid file and names it', () => {
+test('build exits 1 on an invalid record and names it', () => {
   const b = build(fx('bad-data'));
   assert.equal(b.status, 1, b.output);
-  assert.match(b.output, /npm\/bad-id\.yml/);
+  assert.match(b.output, /npm\.yml: bad-id: /);
 });
